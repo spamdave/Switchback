@@ -1,0 +1,31 @@
+package app.switchback
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+
+/** Small settings store. Keys match the prototype's localStorage keys. */
+class Prefs(context: Context) {
+    private val sp: SharedPreferences = context.getSharedPreferences("switchback", Context.MODE_PRIVATE)
+
+    var theme: String
+        get() = sp.getString("theme", "auto") ?: "auto"
+        set(v) = sp.edit { putString("theme", v) }
+
+    var target: Double
+        get() = sp.getFloat("target", 210f).toDouble()
+        set(v) = sp.edit { putFloat("target", v.toFloat()) }
+
+    var locked: Boolean
+        get() = sp.getBoolean("locked", false)
+        set(v) = sp.edit { putBoolean("locked", v) }
+
+    /** "mag" or "true". */
+    var north: String
+        get() = sp.getString("north", "mag") ?: "mag"
+        set(v) = sp.edit { putString("north", v) }
+
+    var declination: Double
+        get() = sp.getFloat("decl", 0f).toDouble()
+        set(v) = sp.edit { putFloat("decl", v.toFloat()) }
+}
