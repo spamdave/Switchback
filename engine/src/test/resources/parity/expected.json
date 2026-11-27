@@ -1,0 +1,825 @@
+{
+ "line": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 495,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 495,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "repeat": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 495,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 495,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "tee": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 595,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   },
+   {
+    "x": 299,
+    "y": 0,
+    "marked": false,
+    "label": 3,
+    "deg": 3
+   },
+   {
+    "x": 300,
+    "y": -400,
+    "marked": false,
+    "label": 4,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 3,
+    "len": 299,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 3,
+    "b": 2,
+    "len": 296,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 3,
+    "b": 4,
+    "len": 400,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "crossing": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 595,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   },
+   {
+    "x": 300,
+    "y": 300,
+    "marked": false,
+    "label": 3,
+    "deg": 1
+   },
+   {
+    "x": 300,
+    "y": -300,
+    "marked": false,
+    "label": 4,
+    "deg": 1
+   },
+   {
+    "x": 300,
+    "y": 0,
+    "marked": false,
+    "label": 5,
+    "deg": 4
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 5,
+    "len": 300,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 5,
+    "b": 2,
+    "len": 295,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 3,
+    "b": 5,
+    "len": 300,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 5,
+    "b": 4,
+    "len": 300,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "outback": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 393.4,
+    "y": 0.4,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 393.4,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "loop": {
+  "nodes": [
+   {
+    "x": 3,
+    "y": 8,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 55,
+    "y": 5,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 52.7,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "bushwhack": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 295,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 2
+   },
+   {
+    "x": 595,
+    "y": 0,
+    "marked": false,
+    "label": 3,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 295,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 2,
+    "b": 3,
+    "len": 300,
+    "kind": "bw",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "mark": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 595,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   },
+   {
+    "x": 250,
+    "y": 1,
+    "marked": true,
+    "label": 3,
+    "deg": 2
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 3,
+    "len": 250.1,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 3,
+    "b": 2,
+    "len": 346,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "stubs": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 595,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   },
+   {
+    "x": 300,
+    "y": 0,
+    "marked": false,
+    "label": 3,
+    "deg": 2
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 3,
+    "len": 300,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 3,
+    "b": 2,
+    "len": 295,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [
+   {
+    "node": 3,
+    "bearing": 0
+   }
+  ],
+  "explored": 1
+ },
+ "climb": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 395,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 395,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 94.4,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "noalt": {
+  "nodes": [
+   {
+    "x": 0,
+    "y": 0,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 395,
+    "y": 0,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   }
+  ],
+  "edges": [
+   {
+    "a": 1,
+    "b": 2,
+    "len": 395,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ },
+ "area": {
+  "nodes": [
+   {
+    "x": 787.1,
+    "y": 100.6,
+    "marked": false,
+    "label": 1,
+    "deg": 1
+   },
+   {
+    "x": 860.7,
+    "y": 104.1,
+    "marked": false,
+    "label": 2,
+    "deg": 1
+   },
+   {
+    "x": 897.1,
+    "y": 104.8,
+    "marked": false,
+    "label": 3,
+    "deg": 1
+   },
+   {
+    "x": 940.4,
+    "y": 108.5,
+    "marked": false,
+    "label": 4,
+    "deg": 1
+   },
+   {
+    "x": 1036.1,
+    "y": 115.8,
+    "marked": false,
+    "label": 5,
+    "deg": 1
+   },
+   {
+    "x": 1068.7,
+    "y": 120.2,
+    "marked": false,
+    "label": 6,
+    "deg": 4
+   },
+   {
+    "x": 1269.8,
+    "y": 151.5,
+    "marked": false,
+    "label": 7,
+    "deg": 1
+   },
+   {
+    "x": 1336.5,
+    "y": 163.6,
+    "marked": false,
+    "label": 8,
+    "deg": 1
+   },
+   {
+    "x": 1502,
+    "y": 199.2,
+    "marked": false,
+    "label": 9,
+    "deg": 1
+   },
+   {
+    "x": 1366.8,
+    "y": 168.3,
+    "marked": false,
+    "label": 10,
+    "deg": 1
+   },
+   {
+    "x": 1148.9,
+    "y": 128.7,
+    "marked": false,
+    "label": 11,
+    "deg": 1
+   },
+   {
+    "x": 322.4,
+    "y": 64.6,
+    "marked": false,
+    "label": 12,
+    "deg": 1
+   },
+   {
+    "x": 263.7,
+    "y": 56.1,
+    "marked": false,
+    "label": 13,
+    "deg": 1
+   },
+   {
+    "x": 176.9,
+    "y": 40,
+    "marked": false,
+    "label": 14,
+    "deg": 1
+   },
+   {
+    "x": 82.8,
+    "y": 20,
+    "marked": false,
+    "label": 15,
+    "deg": 1
+   },
+   {
+    "x": 52.4,
+    "y": 12.2,
+    "marked": false,
+    "label": 16,
+    "deg": 1
+   },
+   {
+    "x": -0.9,
+    "y": -1.7,
+    "marked": false,
+    "label": 17,
+    "deg": 1
+   },
+   {
+    "x": 1089.4,
+    "y": 436.5,
+    "marked": false,
+    "label": 18,
+    "deg": 1
+   },
+   {
+    "x": 1084,
+    "y": 407.7,
+    "marked": false,
+    "label": 19,
+    "deg": 1
+   },
+   {
+    "x": 1070,
+    "y": 155.6,
+    "marked": false,
+    "label": 20,
+    "deg": 1
+   },
+   {
+    "x": 1058.1,
+    "y": 39.6,
+    "marked": false,
+    "label": 21,
+    "deg": 1
+   },
+   {
+    "x": 229.3,
+    "y": 299.9,
+    "marked": false,
+    "label": 22,
+    "deg": 1
+   },
+   {
+    "x": 467.7,
+    "y": 300.7,
+    "marked": false,
+    "label": 23,
+    "deg": 1
+   },
+   {
+    "x": 500.2,
+    "y": 307.1,
+    "marked": false,
+    "label": 24,
+    "deg": 1
+   },
+   {
+    "x": 199.3,
+    "y": 318.2,
+    "marked": false,
+    "label": 25,
+    "deg": 1
+   },
+   {
+    "x": 700,
+    "y": 60,
+    "marked": true,
+    "label": 26,
+    "deg": 0
+   }
+  ],
+  "edges": [
+   {
+    "a": 3,
+    "b": 4,
+    "len": 45.9,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 21.9,
+    "upBA": 25.8,
+    "name": ""
+   },
+   {
+    "a": 5,
+    "b": 6,
+    "len": 34.5,
+    "kind": "trail",
+    "walked": 3,
+    "upAB": 28.1,
+    "upBA": 67,
+    "name": ""
+   },
+   {
+    "a": 12,
+    "b": 13,
+    "len": 61.8,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 18.2,
+    "upBA": 9,
+    "name": ""
+   },
+   {
+    "a": 16,
+    "b": 17,
+    "len": 58.5,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 21.7,
+    "upBA": 11.2,
+    "name": ""
+   },
+   {
+    "a": 18,
+    "b": 19,
+    "len": 30.5,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 20,
+    "b": 6,
+    "len": 36.5,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 6,
+    "b": 21,
+    "len": 84.2,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 22,
+    "b": 23,
+    "len": 242.6,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   },
+   {
+    "a": 1,
+    "b": 2,
+    "len": 77.1,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 16.4,
+    "upBA": 9.3,
+    "name": ""
+   },
+   {
+    "a": 6,
+    "b": 11,
+    "len": 82.9,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 40.8,
+    "upBA": 7.2,
+    "name": ""
+   },
+   {
+    "a": 7,
+    "b": 8,
+    "len": 70.2,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 9.6,
+    "upBA": 7.5,
+    "name": ""
+   },
+   {
+    "a": 10,
+    "b": 9,
+    "len": 145,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 29.4,
+    "upBA": 32.7,
+    "name": ""
+   },
+   {
+    "a": 14,
+    "b": 15,
+    "len": 100.6,
+    "kind": "trail",
+    "walked": 2,
+    "upAB": 7.1,
+    "upBA": 5.6,
+    "name": ""
+   },
+   {
+    "a": 25,
+    "b": 24,
+    "len": 885.1,
+    "kind": "trail",
+    "walked": 1,
+    "upAB": 0,
+    "upBA": 0,
+    "name": ""
+   }
+  ],
+  "stubs": [],
+  "explored": 0
+ }
+}
