@@ -1,0 +1,24 @@
+package app.switchback.data
+
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+/** Hand-written migrations. SQL matches the exported schema in app/schemas exactly. */
+object Migrations {
+    /** v2: hike stats columns and the in-progress recording tables. */
+    val MIGRATION_1_2 = object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (col in listOf("distance_m", "total_s", "moving_s", "gain_m", "loss_m", "high_m", "top_speed_ms", "bushwhack_m")) {
+                db.execSQL("ALTER TABLE `hikes` ADD COLUMN `$col` REAL NOT NULL DEFAULT 0")
+            }
+            CREATE_V2.forEach(db::execSQL)
+        }
+    }
+
+    private val CREATE_V2 = listOf(
+        "CREATE TABLE IF NOT EXISTS `recording_state` (`id` INTEGER NOT NULL, `started_at` INTEGER, `active` INTEGER NOT NULL, `has_altitude` INTEGER NOT NULL, `bushwhack` INTEGER NOT NULL, `new_distance_m` REAL NOT NULL, PRIMARY KEY(`id`))",
+        "CREATE TABLE IF NOT EXISTS `recording_points` (`seq` INTEGER NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `t_seconds` REAL NOT NULL, `elevation_m` REAL NOT NULL, `bushwhack` INTEGER NOT NULL, `known` INTEGER NOT NULL, PRIMARY KEY(`seq`))",
+        "CREATE TABLE IF NOT EXISTS `recording_marks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `accuracy_m` REAL NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS `recording_stubs` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `bearing_deg` REAL NOT NULL)",
+    )
+}

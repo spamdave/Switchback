@@ -7,8 +7,9 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /*
- * Schema version 1 stores what the prototype's saveHike() keeps: raw, simplified track points plus the
- * marks and stubs taken on the trail. Stats are derived from points, so they are not stored here.
+ * Schema version 1 stored what the prototype's saveHike() keeps: raw, simplified track points plus the
+ * marks and stubs taken on the trail. Version 2 adds the hike's stats, computed from the full
+ * track before simplifying, as the prototype stores them, and the in-progress recording tables.
  * Every change to these classes needs a new database version, an exported schema and a Migration.
  */
 
@@ -20,6 +21,14 @@ data class HikeEntity(
     /** Wall-clock time of the first kept point, epoch milliseconds. */
     @ColumnInfo(name = "started_at") val startedAt: Long,
     @ColumnInfo(name = "has_altitude") val hasAltitude: Boolean,
+    @ColumnInfo(name = "distance_m", defaultValue = "0") val distanceM: Double = 0.0,
+    @ColumnInfo(name = "total_s", defaultValue = "0") val totalS: Double = 0.0,
+    @ColumnInfo(name = "moving_s", defaultValue = "0") val movingS: Double = 0.0,
+    @ColumnInfo(name = "gain_m", defaultValue = "0") val gainM: Double = 0.0,
+    @ColumnInfo(name = "loss_m", defaultValue = "0") val lossM: Double = 0.0,
+    @ColumnInfo(name = "high_m", defaultValue = "0") val highM: Double = 0.0,
+    @ColumnInfo(name = "top_speed_ms", defaultValue = "0") val topSpeedMs: Double = 0.0,
+    @ColumnInfo(name = "bushwhack_m", defaultValue = "0") val bushwhackM: Double = 0.0,
 )
 
 @Entity(
@@ -81,4 +90,51 @@ data class TrailNameEntity(
     val lat: Double,
     val lon: Double,
     val name: String,
+)
+
+/*
+ * The hike being recorded, saved as it goes so a killed app or a dead battery doesn't lose it.
+ * Cleared when the hike is saved or discarded.
+ */
+
+/** Single row (id = 1) while a recording exists. */
+@Entity(tableName = "recording_state")
+data class RecordingStateEntity(
+    @PrimaryKey val id: Int = 1,
+    /** Epoch ms of the first fix, or null while waiting for one. */
+    @ColumnInfo(name = "started_at") val startedAt: Long?,
+    /** True while recording; false once stopped and waiting in review. */
+    val active: Boolean,
+    @ColumnInfo(name = "has_altitude") val hasAltitude: Boolean,
+    val bushwhack: Boolean,
+    /** Metres of trail walked that weren't on the map yet. */
+    @ColumnInfo(name = "new_distance_m") val newDistanceM: Double,
+)
+
+@Entity(tableName = "recording_points")
+data class RecordingPointEntity(
+    @PrimaryKey val seq: Int,
+    val lat: Double,
+    val lon: Double,
+    @ColumnInfo(name = "t_seconds") val tSeconds: Double,
+    @ColumnInfo(name = "elevation_m") val elevationM: Double,
+    val bushwhack: Boolean,
+    /** On already-mapped trail when recorded. */
+    val known: Boolean,
+)
+
+@Entity(tableName = "recording_marks")
+data class RecordingMarkEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val lat: Double,
+    val lon: Double,
+    @ColumnInfo(name = "accuracy_m") val accuracyM: Double,
+)
+
+@Entity(tableName = "recording_stubs")
+data class RecordingStubEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val lat: Double,
+    val lon: Double,
+    @ColumnInfo(name = "bearing_deg") val bearingDeg: Double,
 )

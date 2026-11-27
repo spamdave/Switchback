@@ -13,15 +13,20 @@ import androidx.room.migration.Migration
         IntersectionMarkEntity::class,
         TrailStubEntity::class,
         TrailNameEntity::class,
+        RecordingStateEntity::class,
+        RecordingPointEntity::class,
+        RecordingMarkEntity::class,
+        RecordingStubEntity::class,
     ],
     version = SwitchbackDatabase.VERSION,
     exportSchema = true,
 )
 abstract class SwitchbackDatabase : RoomDatabase() {
     abstract fun hikeDao(): HikeDao
+    abstract fun recordingDao(): RecordingDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val NAME = "switchback.db"
 
         /**
@@ -29,7 +34,7 @@ abstract class SwitchbackDatabase : RoomDatabase() {
          * Destructive migration is never allowed: a missing migration must crash in tests, not wipe hikes.
          * MigrationTest enforces both.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf()
+        val MIGRATIONS: Array<Migration> = arrayOf(Migrations.MIGRATION_1_2)
 
         fun build(context: Context): SwitchbackDatabase =
             Room.databaseBuilder(context, SwitchbackDatabase::class.java, NAME)

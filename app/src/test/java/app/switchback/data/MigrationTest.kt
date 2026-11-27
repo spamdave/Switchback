@@ -77,6 +77,37 @@ class MigrationTest {
     }
 
     @Test
+    fun v1HikesKeepEverythingWhenMovingToV2() {
+        val name = "v1-to-v2.db"
+        helper.createDatabase(name, 1).apply {
+            execSQL("INSERT INTO hikes (id, name, note, started_at, has_altitude) VALUES (7, 'Ridge loop', 'windy', 1700000000000, 1)")
+            for (i in 0 until 3) {
+                execSQL("INSERT INTO track_points (hike_id, seq, lat, lon, t_seconds, elevation_m, bushwhack) VALUES (7, $i, 45.0, -122.0, $i.0, 100.0, 0)")
+            }
+            execSQL("INSERT INTO intersection_marks (hike_id, lat, lon, accuracy_m) VALUES (7, 45.0, -122.0, 2.5)")
+            execSQL("INSERT INTO trail_stubs (hike_id, lat, lon, bearing_deg) VALUES (7, 45.0, -122.0, 90)")
+            execSQL("INSERT INTO trail_names (lat, lon, name) VALUES (45.0, -122.0, 'Ridge Trail')")
+            close()
+        }
+        helper.runMigrationsAndValidate(name, 2, true, Migrations.MIGRATION_1_2).use { db ->
+            db.query("SELECT name, note, started_at, distance_m, total_s FROM hikes WHERE id = 7").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Ridge loop", c.getString(0))
+                assertEquals("windy", c.getString(1))
+                assertEquals(1700000000000L, c.getLong(2))
+                assertEquals(0.0, c.getDouble(3), 0.0)
+                assertEquals(0.0, c.getDouble(4), 0.0)
+            }
+            fun count(table: String) = db.query("SELECT COUNT(*) FROM $table").use { it.moveToFirst(); it.getInt(0) }
+            assertEquals(3, count("track_points"))
+            assertEquals(1, count("intersection_marks"))
+            assertEquals(1, count("trail_stubs"))
+            assertEquals(1, count("trail_names"))
+            assertEquals(0, count("recording_points"))
+        }
+    }
+
+    @Test
     fun destructiveMigrationIsNeverEnabled() {
         val offenders = File("src").walkTopDown()
             .filter { it.isFile && it.extension in setOf("kt", "java") && it.name != "MigrationTest.kt" }
