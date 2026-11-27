@@ -48,7 +48,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.switchback.compass.CompassScreen
+import app.switchback.map.HikeViewModel
 import app.switchback.map.MapScreen
+import app.switchback.profile.ProfileScreen
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.switchback.ui.SbIcons
 import app.switchback.ui.ToastHost
 import app.switchback.ui.ToastState
@@ -92,6 +96,14 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
     val p = LocalPalette.current
     val toast = remember { ToastState() }
     var tab by rememberSaveable { mutableStateOf(Tab.Compass) }
+    val hv: HikeViewModel = viewModel()
+    val restored by hv.restored.collectAsState()
+    // A hike left recording or unsaved when the app was killed picks up where it was.
+    LaunchedEffect(restored) {
+        if (!restored) return@LaunchedEffect
+        hv.resumeIfRecording()
+        if (hv.rec.value.exists) tab = Tab.Map
+    }
 
     Column(Modifier.fillMaxSize().background(p.bg)) {
         // Header
@@ -122,7 +134,7 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
             when (tab) {
                 Tab.Compass -> CompassScreen(toast)
                 Tab.Map -> MapScreen(toast)
-                Tab.Profile -> ComingSoon("Your hikes and totals will show here once recording is in.")
+                Tab.Profile -> ProfileScreen(hv.trail.collectAsState().value, onOpenHike = { id -> tab = Tab.Map; hv.openHike(id) }, onGoToMap = { tab = Tab.Map })
             }
             ToastHost(toast)
         }
@@ -176,13 +188,5 @@ private fun ThemeChip(mode: ThemeMode, dark: Boolean, onClick: () -> Unit) {
             when (mode) { ThemeMode.Auto -> "Auto"; ThemeMode.Light -> "Light"; ThemeMode.Dark -> "Dark" },
             style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = 14.sp, color = p.ink),
         )
-    }
-}
-
-@Composable
-private fun ComingSoon(text: String) {
-    val p = LocalPalette.current
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = TextStyle(fontFamily = Barlow, fontSize = 16.sp, color = p.ink2, textAlign = TextAlign.Center))
     }
 }

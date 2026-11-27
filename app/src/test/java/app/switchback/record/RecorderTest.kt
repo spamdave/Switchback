@@ -38,7 +38,13 @@ class RecorderTest {
         repo = TrailRepository(db, Prefs(ctx), scope)
     }
 
+    /** Every recorder a test makes, so teardown can wait for their writes before closing the database. */
+    private val recorders = mutableListOf<Recorder>()
+
+    private fun recorder() = Recorder(db.recordingDao(), repo, scope).also { recorders += it }
+
     @After fun tearDown() {
+        runBlocking { recorders.forEach { it.flush() } }
         scope.cancel()
         db.close()
     }
@@ -53,7 +59,7 @@ class RecorderTest {
 
 
     @Test fun keepsOnePointASecondAndDropsPoorFixes() = runBlocking {
-        val r = Recorder(db.recordingDao(), repo, scope)
+        val r = recorder()
         r.start()
         for (i in 0 until 10) r.onFix(fix(i))
         r.onFix(fix(10).apply { time -= 500 }) // half a second after the last kept point
@@ -66,7 +72,7 @@ class RecorderTest {
     }
 
     @Test fun tooShortToKeep() = runBlocking {
-        val r = Recorder(db.recordingDao(), repo, scope)
+        val r = recorder()
         r.start()
         for (i in 0 until 3) r.onFix(fix(i))
         assertFalse(r.stop())
@@ -75,13 +81,13 @@ class RecorderTest {
     }
 
     @Test fun survivesTheAppBeingKilled() = runBlocking {
-        val r = Recorder(db.recordingDao(), repo, scope)
+        val r = recorder()
         r.start()
         r.setBushwhack(true)
         for (i in 0 until 20) r.onFix(fix(i))
         r.flush()
 
-        val again = Recorder(db.recordingDao(), repo, scope) // fresh process
+        val again = recorder() // fresh process
         again.restore()
         val s = again.state.value
         assertTrue(s.active)
@@ -91,13 +97,13 @@ class RecorderTest {
 
         assertTrue(again.stop())
         again.flush()
-        val third = Recorder(db.recordingDao(), repo, scope)
+        val third = recorder()
         third.restore()
         assertTrue("stopped hike comes back in review", third.state.value.reviewing)
     }
 
     @Test fun marksAverageTheHeldFixes() = runBlocking {
-        val r = Recorder(db.recordingDao(), repo, scope)
+        val r = recorder()
         r.start()
         r.onFix(fix(0))
         r.beginFlow()

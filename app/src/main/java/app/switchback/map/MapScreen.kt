@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -14,9 +16,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -25,10 +29,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +44,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -47,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,20 +64,26 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.switchback.compass.GuidedFlowOverlay
+import app.switchback.engine.Units
 import app.switchback.engine.map.ScaleBar
-import app.switchback.ui.Segmented
+import app.switchback.engine.track.Track
 import app.switchback.ui.SbIcons
+import app.switchback.ui.Segmented
 import app.switchback.ui.ToastState
 import app.switchback.ui.theme.Barlow
 import app.switchback.ui.theme.LocalPalette
 import app.switchback.ui.theme.Palette
+import kotlinx.coroutines.delay
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.Property
@@ -80,35 +95,43 @@ private const val MAX_ZOOM = 20.0
 private val US_CENTER = LatLng(39.5, -98.35)
 
 @Composable
-fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel()) {
+fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewModel = viewModel()) {
     val p = LocalPalette.current
     val context = LocalContext.current
+    val density = LocalDensity.current.density
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val tm = rememberTextMeasurer()
     val mapView = rememberMapViewWithLifecycle()
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
-    // Bumped on every camera move so the overlay redraws in step with the map.
     var cameraTick by remember { mutableIntStateOf(0) }
     var hasPermission by remember { mutableStateOf(hasLocationPermission(context)) }
+
+    val trail by hv.trail.collectAsState()
+    val rec by hv.rec.collectAsState()
+    val sheet = hv.sheet
+    val review = hv.review
+    val proj = trail.proj
+    val net = trail.net
 
     val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         hasPermission = granted.values.any { it }
         if (hasPermission) vm.onPermissionGranted() else vm.onPermissionDenied()
     }
+    val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {
-        if (!hasPermission) {
-            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-        }
+        if (!hasPermission) permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
 
-    // One-time map setup.
+    // Taps on the map open a junction's planner or a trail's details (`onTap`).
+    val tapState = rememberUpdatedState(Triple(net, proj, sheet))
     LaunchedEffect(mapView) {
         mapView.getMapAsync { m ->
             m.uiSettings.apply {
-                isRotateGesturesEnabled = false // north stays up, as in the prototype
+                isRotateGesturesEnabled = false
                 isTiltGesturesEnabled = false
                 isLogoEnabled = false
-                isAttributionEnabled = false // drawn below, like the prototype
+                isAttributionEnabled = false
                 isCompassEnabled = false
             }
             m.setMaxZoomPreference(MAX_ZOOM)
@@ -119,6 +142,21 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel()) {
                 .build()
             m.addOnCameraMoveListener { cameraTick++ }
             m.addOnCameraIdleListener { cameraTick++ }
+            m.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) hv.follow = false
+            }
+            m.addOnMapClickListener { ll ->
+                val (n, pr, sh) = tapState.value
+                if (sh == Sheet.Review || pr == null) return@addOnMapClickListener false
+                val sm = ScreenMap.of(m, pr, density) ?: return@addOnMapClickListener false
+                val pt = m.projection.toScreenLocation(ll)
+                when (val hit = netHit(n, sm, pt.x, pt.y)) {
+                    is Hit.OnNode -> hv.openPlanner(hit.n)
+                    is Hit.OnEdge -> hv.showEdge(hit.e)
+                    null -> hv.closeSheet()
+                }
+                true
+            }
             m.setStyle(Style.Builder().fromJson(MapLayer.styleJson(p.mapBg.hex(), vm.layer))) { s ->
                 style = s
                 cameraTick++
@@ -127,7 +165,6 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel()) {
         }
     }
 
-    // Layer and theme changes restyle the existing layers in place.
     LaunchedEffect(style, vm.layer, p.dark) {
         val s = style ?: return@LaunchedEffect
         s.getLayer("background")?.setProperties(PropertyFactory.backgroundColor(p.mapBg.hex()))
@@ -139,14 +176,14 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel()) {
         }
     }
 
-    // GPS and compass while the map is on screen.
     LaunchedEffect(hasPermission) {
         if (!hasPermission) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             vm.tracker.fixes().collect { loc ->
                 vm.onFix(loc)
+                hv.repo.ensureOrigin(loc.latitude, loc.longitude, allowMove = !hv.rec.value.exists)
                 val m = map
-                if (m != null && !vm.centeredOnce) {
+                if (m != null && !vm.centeredOnce && hv.sheet == Sheet.None) {
                     vm.centeredOnce = true
                     m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(loc.latitude, loc.longitude), max(m.cameraPosition.zoom, FIX_ZOOM)))
                 }
@@ -159,65 +196,262 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel()) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    // Keep the recording in view, as the prototype's `follow`.
+    LaunchedEffect(rec.points.size, map) {
+        val m = map ?: return@LaunchedEffect
+        val last = rec.points.lastOrNull() ?: return@LaunchedEffect
+        if (!rec.active || !hv.follow) return@LaunchedEffect
+        val s = m.projection.toScreenLocation(LatLng(last.lat, last.lon))
+        val w = mapView.width
+        val h = mapView.height
+        val margin = 70 * density
+        if (s.x < margin || s.x > w - margin || s.y < 110 * density || s.y > h * .55f) {
+            m.animateCamera(CameraUpdateFactory.newLatLng(LatLng(last.lat, last.lon)))
+        }
+    }
+
+    // Fit the review track or the opened hike.
+    LaunchedEffect(hv.fitRequest, map, trail) {
+        val m = map ?: return@LaunchedEffect
+        val pts: List<Pair<Double, Double>> = when (val sh = hv.sheet) {
+            Sheet.Review -> rec.points.map { it.lat to it.lon }
+            is Sheet.HikeDetail -> trail.hikes.firstOrNull { it.id == sh.id }?.points?.map { it.lat to it.lon }.orEmpty()
+            else -> emptyList()
+        }
+        if (pts.size < 2) return@LaunchedEffect
+        fitTo(m, pts, mapView.height, density)
+    }
+
+    // Live clock while recording.
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(rec.active) {
+        while (rec.active) { now = System.currentTimeMillis(); delay(1000) }
+    }
+
+    BackHandler(enabled = hv.flow == null && sheet != Sheet.None && sheet != Sheet.Review) { hv.closeSheet() }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val boxH = maxHeight
         AndroidView({ mapView }, Modifier.fillMaxSize())
 
-        // Location dot, accuracy ring and heading cone.
         val m = map
-        val fix = vm.fix
-        if (m != null && fix != null) {
+        if (m != null) {
             Canvas(Modifier.fillMaxSize()) {
-                cameraTick // read so camera moves redraw
-                val pt = m.projection.toScreenLocation(LatLng(fix.lat, fix.lon))
-                val mpp = m.projection.getMetersPerPixelAtLatitude(fix.lat)
-                drawPosition(Offset(pt.x, pt.y), (fix.accuracyM / mpp).toFloat(), vm.heading)
+                cameraTick // redraw as the camera moves
+                val pr = proj
+                val sm = pr?.let { ScreenMap.of(m, it, density) }
+                if (sm != null) {
+                    val highlight = when (sheet) {
+                        is Sheet.Planner -> sheet.route.legs.map { it.e }.toSet()
+                        is Sheet.EdgeDetail -> setOf(sheet.edge)
+                        else -> null
+                    }
+                    val me = hv.meXY(vm.fix)
+                    drawNet(sm, p, net, tm, me, dim = sheet == Sheet.Review || sheet is Sheet.HikeDetail, highlight = highlight, route = (sheet as? Sheet.Planner)?.route)
+                    when {
+                        sheet == Sheet.Review && review != null && rec.points.size > 1 -> {
+                            val pts = rec.points
+                            drawTrack(sm, p, pts, 0, pts.size - 1, p.ink2, 2f, floatArrayOf(3f, 5f))
+                            drawRuns(sm, p, pts, review.a, review.b)
+                            drawMarks(sm, p, rec.marks.map { it.pair() }, rec.stubs.map { it.triple() })
+                            endDot(sm, p, pts[review.a], p.good, false)
+                            endDot(sm, p, pts[review.b], p.ink, true)
+                        }
+                        rec.active -> {
+                            drawUnlock(sm, p, rec.points)
+                            drawRuns(sm, p, rec.points)
+                            drawMarks(sm, p, rec.marks.map { it.pair() }, rec.stubs.map { it.triple() })
+                        }
+                        sheet is Sheet.HikeDetail -> trail.xy(sheet.id)?.let { h ->
+                            drawRuns(sm, p, h.pts)
+                            drawMarks(sm, p, h.marks.map { it.x to it.y }, h.stubs.map { (xy, b) -> Triple(xy.x, xy.y, b) })
+                            if (h.pts.isNotEmpty()) {
+                                endDot(sm, p, h.pts.first(), p.good, false)
+                                endDot(sm, p, h.pts.last(), p.ink, true)
+                            }
+                        }
+                    }
+                }
+                vm.fix?.let { f ->
+                    val pt = m.projection.toScreenLocation(LatLng(f.lat, f.lon))
+                    val mpp = m.projection.getMetersPerPixelAtLatitude(f.lat)
+                    drawPosition(Offset(pt.x, pt.y), (f.accuracyM / mpp).toFloat(), vm.heading)
+                }
             }
         }
 
-        // Top left: layer switch and location status.
-        Column(
-            Modifier.padding(start = 10.dp, top = 10.dp, end = 62.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        // Top left: layers and status.
+        Column(Modifier.padding(start = 10.dp, top = 10.dp, end = 62.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Segmented(
                 options = MapLayer.entries.map { it to it.label },
                 selected = vm.layer,
                 onSelect = vm::selectLayer,
                 modifier = Modifier.shadow(2.dp, RoundedCornerShape(10.dp)),
             )
-            StatusChip(vm.status, vm.fix) {
-                if (vm.status == LocationStatus.Blocked) openAppSettings(context)
+            val (dot, text) = statusLine(p, vm, rec, hv.flow != null)
+            StatusChip(dot, text, clickable = vm.status == LocationStatus.Blocked && !rec.active) { openAppSettings(context) }
+            if (rec.active) {
+                val v = Track.currentSpeed(rec.points)
+                if (v > 4.5) DriveBanner("Moving at ${Math.round(v * Units.MS2MPH)} mph. If you’re driving, stop and trim it off.", Modifier)
             }
         }
 
         // Top right: zoom and centre.
-        Column(
-            Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+        Column(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             MapButton("Zoom in", p) { map?.animateCamera(CameraUpdateFactory.zoomIn()) }
             MapButton("Zoom out", p) { map?.animateCamera(CameraUpdateFactory.zoomOut()) }
             MapButton("Center on me", p) {
+                val mm = map ?: return@MapButton
                 val f = vm.fix
-                val mm = map
-                if (f == null || mm == null) toast.show("Still finding your location")
-                else mm.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(f.lat, f.lon), max(mm.cameraPosition.zoom, FIX_ZOOM)))
+                when {
+                    sheet == Sheet.Review || sheet is Sheet.HikeDetail -> hv.requestFit()
+                    rec.active && rec.points.isNotEmpty() -> {
+                        hv.follow = true
+                        val l = rec.points.last()
+                        mm.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(l.lat, l.lon), max(mm.cameraPosition.zoom, 17.0)))
+                    }
+                    f != null -> mm.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(f.lat, f.lon), max(mm.cameraPosition.zoom, FIX_ZOOM)))
+                    else -> toast.show("Still finding your location")
+                }
             }
         }
 
-        // Bottom: scale bar and attribution.
-        if (m != null) {
-            ScaleBarView(m, cameraTick, Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 22.dp))
+        // Bottom: scale, attribution, junction card, then the panel or sheet.
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
+                if (m != null) ScaleBarView(m, cameraTick, Modifier.padding(start = 14.dp, bottom = 6.dp))
+                Box(Modifier.weight(1f))
+                Text(
+                    vm.layer.attribution,
+                    Modifier.background(p.bg.copy(alpha = .9f)).padding(horizontal = 5.dp, vertical = 1.dp),
+                    style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = 10.sp, color = p.ink2),
+                )
+            }
+
+            val me = hv.meXY(vm.fix)
+            val heading = hv.myHeading(vm.heading)
+            val near = if (sheet == Sheet.None && review == null && me != null) net.nearNode(me) else null
+            if (near == null) hv.aheadHidden = null
+            if (near != null && near !== hv.aheadHidden) {
+                AheadCard(
+                    net, near, heading, boxH * .45f,
+                    onClose = { hv.aheadHidden = near },
+                    onPick = { br -> hv.extendRoute(Route(near, emptyList()), app.switchback.engine.trailnet.TrailNetwork.Leg(br.e, near, br.to, br.up, br.down)) },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                )
+            }
+
+            val sheetMax = boxH * .68f
+            when (sheet) {
+                Sheet.Review -> if (review != null && rec.points.size > 1) ReviewSheet(
+                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax,
+                    onTrim = hv::trimRange, onTrimDrive = { hv.trimDrive(); toast.show("Drive trimmed off") },
+                    onDiscard = { hv.discardHike(); toast.show("Hike discarded") },
+                    onSave = { name, note -> hv.saveHike(name, note) { toast.show(it) } },
+                )
+                is Sheet.HikeDetail -> trail.hikes.firstOrNull { it.id == sheet.id }?.let { h ->
+                    HikeSheet(h, sheetMax, onDelete = { hv.deleteHike(h.id); toast.show("Hike deleted") }, onClose = hv::closeSheet)
+                } ?: LaunchedEffect(sheet.id) { hv.closeSheet() }
+                is Sheet.EdgeDetail -> EdgeSheet(
+                    net, sheet.edge, me, sheetMax,
+                    onSaveName = { name ->
+                        hv.nameEdge(sheet.edge, name) { e ->
+                            toast.show("Trail name saved")
+                            if (e != null) hv.showEdge(e) else hv.closeSheet()
+                        }
+                    },
+                    onPlan = hv::openPlanner,
+                    onClose = hv::closeSheet,
+                )
+                is Sheet.Planner -> PlannerSheet(
+                    net, sheet.route, me, heading, trail.hikes, sheetMax,
+                    onLeg = { hv.extendRoute(sheet.route, it) },
+                    onReplace = { hv.sheet = Sheet.Planner(it) },
+                    onBackToStart = {
+                        val back = net.shortestPath(sheet.route.end, sheet.route.start)
+                        if (back == null) toast.show("No mapped way back from here yet")
+                        else hv.sheet = Sheet.Planner(Route(sheet.route.start, sheet.route.legs + back))
+                    },
+                    onClose = hv::closeSheet,
+                )
+                Sheet.None -> if (rec.active) {
+                    val stats = Track.stats(rec.points)
+                    val last = rec.points.lastOrNull()
+                    RecordingPanel(
+                        Live(
+                            Units.clock(rec.t0?.let { (now - it) / 1000.0 } ?: 0.0),
+                            "%.2f".format(stats.dist * Units.M2MI),
+                            "%.1f".format(Track.currentSpeed(rec.points) * Units.MS2MPH),
+                            if (last != null && rec.hasAlt) "%,d".format((last.e * Units.M2FT).roundToInt()) else "—",
+                        ),
+                        rec.bw,
+                        onMark = { hv.markIntersection(toast::show) },
+                        onStub = { hv.stubTrail({ vm.heading }, toast::show) },
+                        onBushwhack = {
+                            hv.setBushwhack(!rec.bw)
+                            toast.show(if (!rec.bw) "Bushwhacking. This path goes on your map as a bushwhack route." else "Back on trail")
+                        },
+                        onStop = { if (!hv.stopHike()) toast.show("That hike was too short to save.") },
+                    )
+                } else if (!rec.reviewing) {
+                    IdlePanel {
+                        when {
+                            !hasPermission -> {
+                                toast.show("Allow location to record a hike.")
+                                permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                            }
+                            else -> {
+                                if (Build.VERSION.SDK_INT >= 33 &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                                ) notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                hv.startHike()
+                                toast.show(if (vm.fix != null) "Recording" else "Waiting for a GPS fix")
+                            }
+                        }
+                    }
+                }
+            }
         }
-        Text(
-            vm.layer.attribution,
-            Modifier
-                .align(Alignment.BottomEnd)
-                .background(p.bg.copy(alpha = .9f))
-                .padding(horizontal = 5.dp, vertical = 1.dp),
-            style = TextStyle(fontFamily = Barlow, fontWeight = FontWeight.Medium, fontSize = 10.sp, color = p.ink2),
-        )
+
+        hv.flow?.let { f ->
+            GuidedFlowOverlay(
+                f, reducedMotion = false,
+                fixes = {
+                    rec.flowFixes?.let { fx -> if (fx.isEmpty()) 0 to (rec.acc ?: 10.0) else fx.size to fx.sumOf { it.acc } / fx.size / sqrt(fx.size.toDouble()) }
+                },
+                onClose = { hv.flow = null },
+            )
+        }
     }
+}
+
+/** Status line text and dot, per the prototype's `updateLive` while recording. */
+private fun statusLine(p: Palette, vm: MapViewModel, rec: app.switchback.record.RecState, flowOpen: Boolean): Pair<Color, String> {
+    if (rec.active) {
+        val acc = "±${(rec.acc ?: 0.0).roundToInt()} m"
+        val l = rec.points.lastOrNull()
+        return when {
+            rec.points.isEmpty() -> p.accent to "Waiting for a GPS fix"
+            flowOpen -> p.accent to "GPS high accuracy: averaging fixes"
+            rec.bw -> p.warn to "Bushwhacking: blazing a new path"
+            Track.currentSpeed(rec.points) < .4 -> p.warn to "Stopped, GPS $acc"
+            l != null && !l.known -> p.accent to "Unlocking new trail, ${Units.distance(rec.newDist)} so far"
+            else -> p.good to "On known trail, GPS $acc"
+        }
+    }
+    return when (vm.status) {
+        LocationStatus.Finding -> p.accent to "Finding your location…"
+        LocationStatus.Found -> p.good to "Your location, ±${vm.fix?.accuracyM?.roundToInt() ?: 0} m"
+        LocationStatus.Blocked -> p.warn to "Location is blocked. Tap to allow it."
+    }
+}
+
+private fun fitTo(m: MapLibreMap, pts: List<Pair<Double, Double>>, heightPx: Int, density: Float) {
+    val b = LatLngBounds.Builder()
+    pts.forEach { (lat, lon) -> b.include(LatLng(lat, lon)) }
+    val bounds = try { b.build() } catch (_: Exception) { return }
+    val side = (24 * density).toInt()
+    m.animateCamera(CameraUpdateFactory.newLatLngBounds(bounds, side, (100 * density).toInt(), side, (heightPx * .5f).toInt()))
 }
 
 /** Prototype's dark mode: street tiles inverted, the others dimmed 30%. */
@@ -239,7 +473,7 @@ private fun darkPaint(l: MapLayer, dark: Boolean) = when {
 private val DotBlue = Color(0xFF2C78C8)
 
 /** The prototype's `posDot`: accuracy ring, heading cone, then the dot. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPosition(c: Offset, accuracyPx: Float, heading: Double?) {
+private fun DrawScope.drawPosition(c: Offset, accuracyPx: Float, heading: Double?) {
     val d = density
     drawCircle(Color(44, 120, 200, 46), max(10f * d, accuracyPx), c)
     if (heading != null) {
@@ -259,20 +493,15 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPosition(c: Off
 }
 
 @Composable
-private fun StatusChip(status: LocationStatus, fix: Fix?, onClick: () -> Unit) {
+private fun StatusChip(dot: Color, text: String, clickable: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val (dot, text) = when (status) {
-        LocationStatus.Finding -> p.accent to "Finding your location…"
-        LocationStatus.Found -> p.good to "Your location, ±${fix?.accuracyM?.roundToInt() ?: 0} m"
-        LocationStatus.Blocked -> p.warn to "Location is blocked. Tap to allow it."
-    }
     Row(
         Modifier
             .shadow(1.dp, RoundedCornerShape(14.dp))
             .clip(RoundedCornerShape(14.dp))
             .background(p.surface)
             .border(1.dp, p.line, RoundedCornerShape(14.dp))
-            .clickable(enabled = status == LocationStatus.Blocked, role = Role.Button, onClick = onClick)
+            .clickable(enabled = clickable, role = Role.Button, onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
@@ -308,7 +537,7 @@ private fun MapButton(label: String, p: Palette, onClick: () -> Unit) {
 private fun ScaleBarView(map: MapLibreMap, cameraTick: Int, modifier: Modifier) {
     val p = LocalPalette.current
     val density = LocalDensity.current.density
-    cameraTick // recompute as the camera moves
+    cameraTick
     val lat = map.cameraPosition.target?.latitude ?: 0.0
     val bar = ScaleBar.forScale(map.projection.getMetersPerPixelAtLatitude(lat) * density)
     Column(modifier) {

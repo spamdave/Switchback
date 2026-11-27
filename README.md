@@ -12,8 +12,22 @@ Min SDK 29.
 
 | Module    | What                                                                                   |
 | --------- | -------------------------------------------------------------------------------------- |
-| `engine`  | Pure Kotlin, no Android: compass math and the trail-network engine. Unit tested on the JVM. |
-| `app`     | The Android app: Compose UI, sensors, location, Room database.                          |
+| `engine`  | Pure Kotlin, no Android: compass math, hike stats, and the trail-network engine. Unit tested on the JVM. |
+| `app`     | The Android app: Compose UI, sensors, location, recording service, Room database.       |
+
+## Trail-network parity
+
+`engine/src/test/resources/parity` holds hike scenarios and the networks the web prototype builds from
+them. `PrototypeParityTest` checks that the Kotlin engine builds the same networks. To regenerate after
+changing scenarios:
+
+```sh
+python3 tools/gen_parity_scenarios.py > engine/src/test/resources/parity/scenarios.json
+node tools/proto_net.js "$PWD/docs/prototype/switchback.html" engine/src/test/resources/parity/scenarios.json \
+  > engine/src/test/resources/parity/expected.json   # needs Playwright
+```
+
+One deliberate difference: the prototype dropped a loop walked where nothing was mapped yet; the port keeps it.
 
 ## Database rules
 

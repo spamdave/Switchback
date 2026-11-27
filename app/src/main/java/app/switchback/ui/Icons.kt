@@ -46,5 +46,18 @@ object SbIcons {
 
     val Locate = icon("locate", 2f, listOf(circle(12f, 12f, 4f), "M12 2v4M12 18v4M2 12h4M18 12h4"))
 
+    val Arrow = icon("arrow", 0f, emptyList(), listOf("M12 3l6 8h-4v10h-4V11H6z"))
+
+    /** Start hike: ring with a filled dot. */
+    val Record = icon("record", 2f, listOf(circle(12f, 12f, 10f)), listOf(circle(12f, 12f, 5f)))
+
+    val Diamond = icon("diamond", 2f, listOf("M12 3l9 9-9 9-9-9z"), round = false)
+
+    val StubIcon = icon("stub", 2f, listOf(circle(5f, 19f, 2.5f), "M7 17l8-8", "M12 6h6v6"))
+
+    val Tree = icon("tree", 2f, listOf("M12 3l-5 8h3l-4 6h12l-4-6h3z", "M12 17v4"))
+
+    val StopIcon = icon("stop", 0f, emptyList(), listOf("M8 6h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"))
+
     val TabProfile = icon("profile", 2f, listOf(circle(12f, 8f, 4f), "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"))
 }

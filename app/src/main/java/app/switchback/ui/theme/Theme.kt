@@ -28,7 +28,23 @@ data class Palette(
     val warn: Color,
     val past: Color,
     val mapBg: Color,
-)
+    /** Light outline behind lines and labels on the map. */
+    val halo: Color,
+) {
+    /** Difficulty colors: no data, Easy, Moderate, Hard, Very hard (`diffColor`). */
+    fun difficulty(k: Int): Color = when (k) {
+        1 -> Color(0xFF2E9E4F)
+        2 -> Color(0xFF2C7DB5)
+        3 -> if (dark) Color(0xFFEDEDED) else Color(0xFF1B1B1B)
+        4 -> Color(0xFFD32F2F)
+        else -> ink2
+    }
+
+    companion object {
+        /** Unexplored side trails. */
+        val Unexplored = Color(0xFFE0A100)
+    }
+}
 
 val LightPalette = Palette(
     dark = false,
@@ -36,6 +52,7 @@ val LightPalette = Palette(
     ink = Color(0xFF15211A), ink2 = Color(0xFF4A5A4F), line = Color(0xFFB7C3B2),
     accent = Color(0xFFD9540A), accentInk = Color(0xFFFFFFFF), lume = Color(0xFF2E8B3A),
     good = Color(0xFF2E8B3A), warn = Color(0xFFE3A33A), past = Color(0xFF8A5A2B), mapBg = Color(0xFFEEF1E6),
+    halo = Color(0xE6F7F9F4),
 )
 
 val DarkPalette = Palette(
@@ -44,6 +61,7 @@ val DarkPalette = Palette(
     ink = Color(0xFFE3EAE2), ink2 = Color(0xFF98A89C), line = Color(0xFF31413A),
     accent = Color(0xFFFF7631), accentInk = Color(0xFF1A0E05), lume = Color(0xFFA8F28C),
     good = Color(0xFF8BE07A), warn = Color(0xFFF0B54A), past = Color(0xFFE0AA6E), mapBg = Color(0xFF18211B),
+    halo = Color(0xE00E1511),
 )
 
 val Barlow = FontFamily(
