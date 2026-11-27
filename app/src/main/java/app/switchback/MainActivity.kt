@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.switchback.compass.CompassScreen
+import app.switchback.map.MapScreen
 import app.switchback.ui.SbIcons
 import app.switchback.ui.ToastHost
 import app.switchback.ui.ToastState
@@ -120,7 +121,7 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when (tab) {
                 Tab.Compass -> CompassScreen(toast)
-                Tab.Map -> ComingSoon("The map, recording and trail network arrive in the next milestones.")
+                Tab.Map -> MapScreen(toast)
                 Tab.Profile -> ComingSoon("Your hikes and totals will show here once recording is in.")
             }
             ToastHost(toast)

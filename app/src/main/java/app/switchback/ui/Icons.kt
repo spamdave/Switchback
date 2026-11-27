@@ -44,5 +44,7 @@ object SbIcons {
 
     val TabMap = icon("map", 2f, listOf("M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z", "M9 4v14M15 6v14"), round = false)
 
+    val Locate = icon("locate", 2f, listOf(circle(12f, 12f, 4f), "M12 2v4M12 18v4M2 12h4M18 12h4"))
+
     val TabProfile = icon("profile", 2f, listOf(circle(12f, 8f, 4f), "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"))
 }

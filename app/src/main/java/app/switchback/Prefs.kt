@@ -28,4 +28,18 @@ class Prefs(context: Context) {
     var declination: Double
         get() = sp.getFloat("decl", 0f).toDouble()
         set(v) = sp.edit { putFloat("decl", v.toFloat()) }
+
+    /** Map tile layer: "topo", "satellite" or "street". */
+    var layer: String
+        get() = sp.getString("layer", "topo") ?: "topo"
+        set(v) = sp.edit { putString("layer", v) }
+
+    /** Last known position, so the map opens where you were. NaN until the first fix. */
+    var lastLat: Double
+        get() = sp.getFloat("lastLat", Float.NaN).toDouble()
+        set(v) = sp.edit { putFloat("lastLat", v.toFloat()) }
+
+    var lastLon: Double
+        get() = sp.getFloat("lastLon", Float.NaN).toDouble()
+        set(v) = sp.edit { putFloat("lastLon", v.toFloat()) }
 }

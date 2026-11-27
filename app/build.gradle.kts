@@ -23,6 +23,8 @@ android {
         versionCode = ciVersionCode
         versionName = "0.1.$ciVersionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Phones are ARM. Leaving out the x86 builds of MapLibre's native library halves the APK.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
     signingConfigs {
@@ -89,6 +91,7 @@ dependencies {
     ksp(libs.room.compiler)
 
     implementation(libs.play.services.location)
+    implementation(libs.maplibre.android)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
