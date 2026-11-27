@@ -2,7 +2,32 @@ package app.switchback
 
 import android.app.Application
 import app.switchback.data.SwitchbackDatabase
+import app.switchback.data.TrailRepository
+import app.switchback.record.Recorder
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 
 class SwitchbackApp : Application() {
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val database: SwitchbackDatabase by lazy { SwitchbackDatabase.build(this) }
+    val prefs by lazy { Prefs(this) }
+    val repository by lazy { TrailRepository(database, prefs, scope) }
+    val recorder by lazy { Recorder(database.recordingDao(), repository, scope) }
+
+    private val _restored = MutableStateFlow(false)
+
+    /** True once an unfinished recording, if any, has been loaded back. */
+    val restored: StateFlow<Boolean> = _restored
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            recorder.restore()
+            _restored.value = true
+        }
+    }
 }

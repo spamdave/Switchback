@@ -45,4 +45,24 @@ interface HikeDao {
 
     @Query("SELECT * FROM trail_names")
     fun observeTrailNames(): Flow<List<TrailNameEntity>>
+
+    @Query("SELECT * FROM hikes ORDER BY started_at DESC")
+    suspend fun hikes(): List<HikeEntity>
+
+    @Query("SELECT * FROM track_points ORDER BY hike_id, seq")
+    suspend fun allPoints(): List<TrackPointEntity>
+
+    @Query("SELECT * FROM intersection_marks ORDER BY id")
+    suspend fun allMarks(): List<IntersectionMarkEntity>
+
+    @Query("SELECT * FROM trail_stubs ORDER BY id")
+    suspend fun allStubs(): List<TrailStubEntity>
+
+    @Query("SELECT * FROM trail_names")
+    suspend fun trailNames(): List<TrailNameEntity>
+
+    @Insert suspend fun insertTrailName(n: TrailNameEntity)
+
+    @Query("DELETE FROM trail_names WHERE id IN (:ids)")
+    suspend fun deleteTrailNames(ids: List<Long>)
 }

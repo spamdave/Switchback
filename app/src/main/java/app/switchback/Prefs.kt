@@ -42,4 +42,13 @@ class Prefs(context: Context) {
     var lastLon: Double
         get() = sp.getFloat("lastLon", Float.NaN).toDouble()
         set(v) = sp.edit { putFloat("lastLon", v.toFloat()) }
+
+    /** Origin of the local metre grid the trail network is built in (the prototype's geoOrigin). */
+    var origin: app.switchback.engine.trailnet.LatLon?
+        get() {
+            val lat = sp.getString("originLat", null)?.toDoubleOrNull() ?: return null
+            val lon = sp.getString("originLon", null)?.toDoubleOrNull() ?: return null
+            return app.switchback.engine.trailnet.LatLon(lat, lon)
+        }
+        set(v) = sp.edit { putString("originLat", v?.lat?.toString()); putString("originLon", v?.lon?.toString()) }
 }
