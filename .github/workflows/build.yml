@@ -29,8 +29,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests (engine, Room migrations)
-        run: ./gradlew --no-daemon :engine:test :app:testDebugUnitTest
+      - name: Unit tests (engine, Room migrations, screens)
+        # Robolectric downloads its Android runtime at test time; Google's Maven Central mirror is the
+        # more reliable source from CI runners.
+        run: ./gradlew --no-daemon :engine:test :app:testDebugUnitTest -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
 
       - name: Check for destructive migrations
         run: |
