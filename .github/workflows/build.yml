@@ -42,14 +42,26 @@ jobs:
         id: keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::warning::KEYSTORE_BASE64 is not set, so no signed release was built. See docs/RELEASE_SETUP.md."
             echo "present=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Tolerate spaces and line breaks that phone copy-paste tends to add.
-          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          # Keep only base64 characters: phone copy-paste can add spaces, line breaks, quotes or invisible marks.
+          CLEAN=$(printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=')
+          echo "KEYSTORE_BASE64: ${#KEYSTORE_BASE64} characters pasted, ${#CLEAN} after cleanup."
+          if ! printf '%s' "$CLEAN" | base64 --decode > "$RUNNER_TEMP/release.keystore" 2>/dev/null; then
+            echo "::error::KEYSTORE_BASE64 isn't valid base64 (${#CLEAN} characters). It was probably cut short when copying. Paste the whole file again."
+            exit 1
+          fi
+          echo "Keystore SHA-256: $(sha256sum "$RUNNER_TEMP/release.keystore" | cut -d' ' -f1)"
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.keystore" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null; then
+            echo "::error::The keystore decoded, but KEYSTORE_PASSWORD or KEY_ALIAS doesn't match it."
+            exit 1
+          fi
           echo "present=true" >> "$GITHUB_OUTPUT"
 
       - name: Build signed release APK
