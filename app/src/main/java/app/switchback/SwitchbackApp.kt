@@ -21,7 +21,8 @@ class SwitchbackApp : Application() {
     val privacy by lazy { app.switchback.settings.Privacy(prefs) }
     val supabase by lazy { app.switchback.online.Supabase(this) }
     val usage by lazy { app.switchback.online.Usage(this) { prefs.usageStats } }
-    val sync by lazy { app.switchback.online.Sync(database, supabase, prefs, usage) }
+    val terrain by lazy { app.switchback.terrain.TerrainElevation(database, app.switchback.terrain.TerrainTiles(this)) }
+    val sync by lazy { app.switchback.online.Sync(database, supabase, prefs, usage, terrain) }
 
     private val _restored = MutableStateFlow(false)
 
@@ -34,10 +35,9 @@ class SwitchbackApp : Application() {
             recorder.restore()
             _restored.value = true
             usage.count("app_open")
-            if (supabase.configured) {
-                app.switchback.online.Sync.schedule(this@SwitchbackApp)
-                app.switchback.online.Sync.request(this@SwitchbackApp)
-            }
+            // Runs when online: terrain elevation for saved hikes, then sharing, research and usage counts.
+            app.switchback.online.Sync.schedule(this@SwitchbackApp)
+            app.switchback.online.Sync.request(this@SwitchbackApp)
             if (!prefs.elevationRefiltered) {
                 val seaLevel = SeaLevel(this@SwitchbackApp)
                 runCatching { repository.refilterElevation(seaLevel::convert) }

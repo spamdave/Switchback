@@ -37,6 +37,11 @@ data class HikeEntity(
     @ColumnInfo(name = "research_synced", defaultValue = "0") val researchSynced: Boolean = false,
     /** v4: the hike's id on the server, made on first upload. */
     @ColumnInfo(name = "remote_id") val remoteId: String? = null,
+    /**
+     * v5: where the stored elevations came from: "terrain", "terrain+baro", "baro", "gps" or "none".
+     * Null for hikes saved before v5 (GPS). Hikes not yet on terrain elevation are fixed when online.
+     */
+    @ColumnInfo(name = "elevation_source") val elevationSource: String? = null,
 )
 
 @Entity(

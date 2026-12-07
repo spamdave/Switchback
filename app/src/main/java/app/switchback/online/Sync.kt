@@ -32,10 +32,19 @@ import java.util.concurrent.TimeUnit
  * while opted in (and deleted after opting out), and finished days of anonymous usage counts.
  * Everything is idempotent, so a retry after a dropped connection is safe.
  */
-class Sync(private val db: SwitchbackDatabase, private val api: Supabase, private val prefs: Prefs, private val usage: Usage) {
+class Sync(
+    private val db: SwitchbackDatabase,
+    private val api: Supabase,
+    private val prefs: Prefs,
+    private val usage: Usage,
+    private val terrain: app.switchback.terrain.TerrainElevation? = null,
+) {
     private val dao = db.hikeDao()
 
     suspend fun run() {
+        // Terrain elevation first, so shared and research copies go up with the corrected numbers.
+        // Offline or tiles unavailable: sharing still syncs, and terrain is retried on the next run.
+        runCatching { terrain?.fixHikes() }
         if (!api.configured) return
         syncUsage()
         // Only make an account once there's something to upload or take down.

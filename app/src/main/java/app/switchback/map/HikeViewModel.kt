@@ -166,7 +166,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
             repo.save(
                 NewHike(
                     finalName, note.trim(), t0, s.hasAlt, s.points, r.a, r.b,
-                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep, share,
+                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep, share, s.elevSource,
                 ),
             )
             recorder.saved()

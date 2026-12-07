@@ -86,6 +86,8 @@ class NewHike(
     val elevStep: Double = Track.ELEV_STEP_M,
     /** Share to the community trail map. */
     val shared: Boolean = false,
+    /** Where the points' elevation came from ("baro", "gps", "none"); terrain is added later when online. */
+    val elevSource: String = "gps",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -189,7 +191,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
                 HikeEntity(
                     name = h.name, note = h.note, startedAt = h.t0 + (t0 * 1000).toLong(), hasAltitude = h.hasAlt,
                     distanceM = st.dist, totalS = st.total, movingS = st.moving, gainM = st.gain, lossM = st.loss,
-                    highM = st.high, topSpeedMs = st.top, bushwhackM = st.bw, shared = h.shared,
+                    highM = st.high, topSpeedMs = st.top, bushwhackM = st.bw, shared = h.shared, elevationSource = h.elevSource,
                 ),
                 simplified.mapIndexed { i, q ->
                     TrackPointEntity(0, i, r6(q.lat), r6(q.lon), ((q.t - t0) * 10).roundToInt() / 10.0, (q.e * 10).roundToInt() / 10.0, q.bw)

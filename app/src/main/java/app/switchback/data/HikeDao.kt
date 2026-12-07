@@ -84,6 +84,10 @@ interface HikeDao {
     @Query("UPDATE hikes SET research_synced = 0")
     suspend fun resetResearchSynced()
 
+    /** Hikes whose elevation isn't from the terrain model yet. */
+    @Query("SELECT * FROM hikes WHERE elevation_source IS NULL OR elevation_source NOT LIKE 'terrain%'")
+    suspend fun hikesWithoutTerrain(): List<HikeEntity>
+
     @Query("SELECT * FROM hikes WHERE id = :id")
     suspend fun hike(id: Long): HikeEntity?
 

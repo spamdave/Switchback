@@ -44,6 +44,8 @@ data class RecState(
     val flowFixes: List<Track.Fix>? = null,
     /** Climb threshold for the filtered elevation profile, set when the hike stops. */
     val elevStep: Double = Track.ELEV_STEP_M,
+    /** "baro", "gps" or "none", set with [elevStep]. */
+    val elevSource: String = "gps",
 ) {
     val exists get() = active || reviewing
 }
@@ -118,6 +120,11 @@ class Recorder(
             points = s.points.mapIndexed { i, p -> p.copy(e = prof.e[i]) },
             hasAlt = prof.hasAlt,
             elevStep = prof.step,
+            elevSource = when (prof.source) {
+                Elevation.Source.Barometer -> "baro"
+                Elevation.Source.Gps -> "gps"
+                Elevation.Source.None -> "none"
+            },
         )
     }
 

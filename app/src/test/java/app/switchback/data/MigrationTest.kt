@@ -156,6 +156,24 @@ class MigrationTest {
     }
 
     @Test
+    fun v4HikesKeepEverythingInV5() {
+        val name = "v4-to-v5.db"
+        helper.createDatabase(name, 4).apply {
+            execSQL("INSERT INTO hikes (id, name, note, started_at, has_altitude, gain_m, shared, remote_id) VALUES (5, 'paddled mangrove tunnels', '', 1700000000000, 1, 0.0, 1, 'abc')")
+            close()
+        }
+        helper.runMigrationsAndValidate(name, 5, true, *SwitchbackDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT name, shared, remote_id, elevation_source FROM hikes WHERE id = 5").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("paddled mangrove tunnels", c.getString(0))
+                assertEquals(1, c.getInt(1))
+                assertEquals("abc", c.getString(2))
+                assertTrue(c.isNull(3))
+            }
+        }
+    }
+
+    @Test
     fun destructiveMigrationIsNeverEnabled() {
         val offenders = File("src").walkTopDown()
             .filter { it.isFile && it.extension in setOf("kt", "java") && it.name != "MigrationTest.kt" }
