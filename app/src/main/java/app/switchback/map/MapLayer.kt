@@ -25,6 +25,19 @@ enum class MapLayer(
         "street", "Street",
         listOf("https://tile.openstreetmap.org/{z}/{x}/{y}.png"),
         19, "© OpenStreetMap contributors",
+    ),
+
+    /**
+     * NOAA electronic navigational charts (US waters), drawn by NOAA's chart display service for each
+     * map tile's bounding box. Depths, channels, buoys and hazards for paddling the bay.
+     */
+    Chart(
+        "chart", "Chart",
+        listOf(
+            "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/MapServer/export" +
+                "?bbox={bbox-epsg-3857}&bboxSR=3857&imageSR=3857&size=256,256&format=png&transparent=false&f=image",
+        ),
+        18, "Chart: NOAA Office of Coast Survey. Not for navigation.",
     );
 
     val layerId get() = "layer-$key"

@@ -14,7 +14,7 @@ class MapLayerTest {
         val style = JSONObject(MapLayer.styleJson("#EEF1E6", MapLayer.Satellite))
         assertEquals(8, style.getInt("version"))
         val sources = style.getJSONObject("sources")
-        assertEquals(3, sources.length())
+        assertEquals(4, sources.length())
         assertEquals(17, sources.getJSONObject("src-topo").getInt("maxzoom"))
         assertEquals(3, sources.getJSONObject("src-topo").getJSONArray("tiles").length())
 
@@ -24,10 +24,13 @@ class MapLayerTest {
             .filter { it.getJSONObject("layout").getString("visibility") == "visible" }
             .map { it.getString("id") }
         assertEquals(listOf("layer-satellite"), visible)
+        val chart = sources.getJSONObject("src-chart").getJSONArray("tiles").getString(0)
+        assertEquals(true, chart.contains("{bbox-epsg-3857}"))
     }
 
     @Test fun unknownKeyFallsBackToTopo() {
         assertEquals(MapLayer.Topo, MapLayer.from("nope"))
         assertEquals(MapLayer.Street, MapLayer.from("street"))
+        assertEquals(MapLayer.Chart, MapLayer.from("chart"))
     }
 }

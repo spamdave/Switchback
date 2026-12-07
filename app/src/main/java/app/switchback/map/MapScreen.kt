@@ -287,6 +287,7 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
                 selected = vm.layer,
                 onSelect = vm::selectLayer,
                 modifier = Modifier.shadow(2.dp, RoundedCornerShape(10.dp)),
+                hPad = 9.dp, // four layers fit beside the zoom buttons on a narrow phone
             )
             val (dot, text) = statusLine(p, vm, rec, hv.flow != null)
             StatusChip(dot, text, clickable = vm.status == LocationStatus.Blocked && !rec.active) { openAppSettings(context) }
