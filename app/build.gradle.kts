@@ -23,6 +23,10 @@ android {
         versionCode = ciVersionCode
         versionName = "0.1.$ciVersionCode"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Supabase project for sharing and research. The anon key is public by design: row-level security on
+        // the server decides what it can do. Empty values turn online features off.
+        buildConfigField("String", "SUPABASE_URL", "\"${providers.gradleProperty("switchback.supabaseUrl").getOrElse("")}\"")
+        buildConfigField("String", "SUPABASE_ANON_KEY", "\"${providers.gradleProperty("switchback.supabaseAnonKey").getOrElse("")}\"")
         // Phones are ARM. Leaving out the x86 builds of MapLibre's native library halves the APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
@@ -52,7 +56,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     // Room schema JSON files double as assets so the migration test (Robolectric, debug variant) can open
     // every past version. They ship in debug builds only, never in the release APK.
@@ -92,6 +99,7 @@ dependencies {
 
     implementation(libs.play.services.location)
     implementation(libs.maplibre.android)
+    implementation(libs.androidx.work)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

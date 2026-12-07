@@ -71,6 +71,19 @@ interface HikeDao {
     @Query("UPDATE hikes SET shared = :shared, share_synced = 0 WHERE shared != :shared")
     suspend fun setAllShared(shared: Boolean)
 
+    /** Marks the share upload done, unless the hike's sharing changed while it was uploading. */
+    @Query("UPDATE hikes SET share_synced = 1, remote_id = :remoteId WHERE id = :id AND shared = :shared")
+    suspend fun markShareSynced(id: Long, shared: Boolean, remoteId: String?)
+
+    @Query("UPDATE hikes SET remote_id = :remoteId WHERE id = :id")
+    suspend fun setRemoteId(id: Long, remoteId: String)
+
+    @Query("UPDATE hikes SET research_synced = 1 WHERE id = :id")
+    suspend fun markResearchSynced(id: Long)
+
+    @Query("UPDATE hikes SET research_synced = 0")
+    suspend fun resetResearchSynced()
+
     @Query("SELECT * FROM hikes WHERE id = :id")
     suspend fun hike(id: Long): HikeEntity?
 

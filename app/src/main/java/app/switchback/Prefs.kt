@@ -75,4 +75,9 @@ class Prefs(context: Context) {
     /** Random id for anonymous usage counts; not tied to any account. */
     val installId: String
         get() = sp.getString("installId", null) ?: java.util.UUID.randomUUID().toString().also { id -> sp.edit { putString("installId", id) } }
+
+    /** Research hikes may be on the server (cleared after opting out and deleting them). */
+    var researchUploaded: Boolean
+        get() = sp.getBoolean("researchUploaded", false)
+        set(v) = sp.edit { putBoolean("researchUploaded", v) }
 }
