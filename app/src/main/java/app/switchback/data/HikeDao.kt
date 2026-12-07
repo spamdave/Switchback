@@ -68,6 +68,9 @@ interface HikeDao {
     @Query("UPDATE hikes SET shared = :shared, share_synced = 0 WHERE id = :id")
     suspend fun setShared(id: Long, shared: Boolean)
 
+    @Query("UPDATE hikes SET shared = :shared, share_synced = 0 WHERE shared != :shared")
+    suspend fun setAllShared(shared: Boolean)
+
     @Query("SELECT * FROM hikes WHERE id = :id")
     suspend fun hike(id: Long): HikeEntity?
 

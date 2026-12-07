@@ -20,6 +20,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.switchback.SwitchbackApp
 import app.switchback.data.NewHike
 import app.switchback.engine.track.Track
+import app.switchback.settings.Sharing
 import app.switchback.engine.trailnet.TrailNetwork
 import app.switchback.map.AheadCard
 import app.switchback.map.HikeViewModel
@@ -163,7 +164,11 @@ class HikeScreensRenderTest {
                 Box(Modifier.fillMaxSize().background(p.mapBg)) {
                     Column(Modifier.align(Alignment.BottomCenter)) {
                         PlannerSheet(net, route, null, null, trail.hikes, 330.dp, {}, {}, {}, {})
-                        ReviewSheet(pts, Review(0, pts.size - 1, Track.detectDrive(pts)), System.currentTimeMillis(), 1, 0, true, 420.dp, 4.0, { _, _ -> }, {}, {}, { _, _ -> })
+                        ReviewSheet(
+                            pts, Review(0, pts.size - 1, Track.detectDrive(pts)), System.currentTimeMillis(), 1, 0, true, 420.dp,
+                            elevStep = 4.0, sharing = Sharing.Ask,
+                            onTrim = { _, _ -> }, onTrimDrive = {}, onDiscard = {}, onSave = { _, _, _ -> },
+                        )
                     }
                 }
             }

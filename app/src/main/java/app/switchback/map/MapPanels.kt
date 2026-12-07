@@ -70,6 +70,8 @@ import app.switchback.ui.theme.Barlow
 import app.switchback.ui.theme.BarlowCondensed
 import app.switchback.ui.theme.LocalPalette
 import app.switchback.ui.theme.Palette
+import app.switchback.settings.Sharing
+import app.switchback.settings.ToggleRow
 import java.text.DateFormat
 import java.util.Date
 import kotlin.math.abs
@@ -262,12 +264,14 @@ fun ReviewSheet(
     hasAlt: Boolean,
     maxHeight: Dp,
     elevStep: Double = Track.ELEV_STEP_M,
+    sharing: Sharing = Sharing.None,
     onTrim: (Int, Int) -> Unit,
     onTrimDrive: () -> Unit,
     onDiscard: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, Boolean) -> Unit,
 ) {
     val p = LocalPalette.current
+    var share by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var armed by remember { mutableStateOf(false) }
@@ -306,9 +310,14 @@ fun ReviewSheet(
         val s = Track.stats(pts, review.a, review.b, elevStep)
         StatsGrid(statsItems(s, marks, stubs, hasAlt), modifier = Modifier.padding(top = 8.dp))
         if (s.bw > 0) Note("${Units.distance(s.bw)} bushwhacked. It’s added to your map as a bushwhack path.")
+        when (sharing) {
+            Sharing.Ask -> ToggleRow("Share to the community map", "Adds this hike’s trails to the public trail map.", share) { share = it }
+            Sharing.All -> Note("This hike will be shared to the community map. Change this in Settings.", Modifier.padding(top = 8.dp))
+            else -> Unit
+        }
         ButtonRow(Modifier.padding(top = 14.dp)) {
             SbButton(if (armed) "Tap again to discard" else "Discard", { if (armed) onDiscard() else armed = true }, Modifier.weight(1f))
-            SbButton("Save hike", { onSave(name, note) }, Modifier.weight(1f), primary = true)
+            SbButton("Save hike", { onSave(name, note, sharing == Sharing.All || (sharing == Sharing.Ask && share)) }, Modifier.weight(1f), primary = true)
         }
     }
 }
@@ -317,7 +326,7 @@ fun fmtDate(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM,
 
 /** A saved hike's details (`openHike`). */
 @Composable
-fun HikeSheet(h: Hike, maxHeight: Dp, onDelete: () -> Unit, onClose: () -> Unit) {
+fun HikeSheet(h: Hike, maxHeight: Dp, sharing: Sharing = Sharing.None, onShare: (Boolean) -> Unit = {}, onDelete: () -> Unit, onClose: () -> Unit) {
     val p = LocalPalette.current
     var armed by remember(h.id) { mutableStateOf(false) }
     BottomSheet(maxHeight) {
@@ -325,6 +334,9 @@ fun HikeSheet(h: Hike, maxHeight: Dp, onDelete: () -> Unit, onClose: () -> Unit)
         Sub(fmtDate(h.date))
         if (h.note.isNotEmpty()) Text(h.note, Modifier.padding(bottom = 12.dp), style = TextStyle(fontFamily = Barlow, fontSize = 16.sp, color = p.ink))
         StatsGrid(statsItems(h.stats, h.marks.size, h.stubs.size, h.hasAlt))
+        if (sharing == Sharing.Ask) {
+            ToggleRow("Shared to the community map", "Turn off to take this hike’s trails off the public map.", h.shared, onShare)
+        } else if (h.shared) Note("Shared to the community map.")
         ButtonRow(Modifier.padding(top = 14.dp)) {
             SbButton(if (armed) "Tap again to delete" else "Delete hike", { if (armed) onDelete() else armed = true }, Modifier.weight(1f))
             SbButton("Done", onClose, Modifier.weight(1f), primary = true)

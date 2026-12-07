@@ -37,6 +37,8 @@ data class Hike(
     val points: List<TrackPointEntity>,
     val marks: List<IntersectionMarkEntity>,
     val stubs: List<TrailStubEntity>,
+    /** On the community trail map. */
+    val shared: Boolean = false,
 )
 
 /** A hike projected into the network's local metres, for drawing. */
@@ -70,6 +72,8 @@ class NewHike(
     val stubs: List<Pair<LatLon, Double>>,
     /** Climb threshold for the points' filtered elevation (see Elevation). */
     val elevStep: Double = Track.ELEV_STEP_M,
+    /** Share to the community trail map. */
+    val shared: Boolean = false,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -119,6 +123,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
                     mov = if (h.movingS > 0) h.distanceM / h.movingS else 0.0, bw = h.bushwhackM,
                 ),
                 points[h.id].orEmpty(), marks[h.id].orEmpty(), stubs[h.id].orEmpty(),
+                h.shared,
             )
         }
         val origin = o ?: list.lastOrNull()?.points?.firstOrNull()?.let { LatLon(it.lat, it.lon) }?.also {
@@ -155,7 +160,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
                 HikeEntity(
                     name = h.name, note = h.note, startedAt = h.t0 + (t0 * 1000).toLong(), hasAltitude = h.hasAlt,
                     distanceM = st.dist, totalS = st.total, movingS = st.moving, gainM = st.gain, lossM = st.loss,
-                    highM = st.high, topSpeedMs = st.top, bushwhackM = st.bw,
+                    highM = st.high, topSpeedMs = st.top, bushwhackM = st.bw, shared = h.shared,
                 ),
                 simplified.mapIndexed { i, q ->
                     TrackPointEntity(0, i, r6(q.lat), r6(q.lon), ((q.t - t0) * 10).roundToInt() / 10.0, (q.e * 10).roundToInt() / 10.0, q.bw)
@@ -169,6 +174,11 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
     }
 
     suspend fun delete(id: Long) = dao.deleteHike(id)
+
+    suspend fun setShared(id: Long, shared: Boolean) = dao.setShared(id, shared)
+
+    /** "Share all hikes" shares every saved hike; "Share nothing" takes them all off the map. */
+    suspend fun setAllShared(shared: Boolean) = dao.setAllShared(shared)
 
     /**
      * One-time clean-up of hikes saved before elevation filtering: their stored heights were raw GPS

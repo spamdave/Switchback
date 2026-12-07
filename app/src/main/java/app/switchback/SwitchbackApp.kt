@@ -18,6 +18,7 @@ class SwitchbackApp : Application() {
     val prefs by lazy { Prefs(this) }
     val repository by lazy { TrailRepository(database, prefs, scope) }
     val recorder by lazy { Recorder(database.recordingDao(), repository, scope) }
+    val privacy by lazy { app.switchback.settings.Privacy(prefs) }
 
     private val _restored = MutableStateFlow(false)
 

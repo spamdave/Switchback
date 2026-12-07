@@ -34,7 +34,7 @@ class CompassScreenRenderTest {
 
     @Before fun clearSettings() {
         ApplicationProvider.getApplicationContext<Context>()
-            .getSharedPreferences("switchback", Context.MODE_PRIVATE).edit().clear().commit()
+            .getSharedPreferences("switchback", Context.MODE_PRIVATE).edit().clear().putString("sharing", "ask").commit()
     }
 
     private fun render(dark: Boolean) {

@@ -153,7 +153,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves and reports how much new trail it unlocked, as the prototype's toast did. */
-    fun saveHike(name: String, note: String, onSaved: (String) -> Unit) {
+    fun saveHike(name: String, note: String, share: Boolean, onSaved: (String) -> Unit) {
         val r = review ?: return
         val s = rec.value
         val t0 = s.t0 ?: return
@@ -163,7 +163,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
             repo.save(
                 NewHike(
                     finalName, note.trim(), t0, s.hasAlt, s.points, r.a, r.b,
-                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep,
+                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep, share,
                 ),
             )
             recorder.saved()
@@ -262,6 +262,8 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
         sheet = Sheet.HikeDetail(id)
         fitRequest++
     }
+
+    fun setShared(id: Long, shared: Boolean) = viewModelScope.launch { repo.setShared(id, shared) }
 
     fun deleteHike(id: Long) = viewModelScope.launch {
         repo.delete(id)

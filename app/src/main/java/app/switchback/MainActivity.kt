@@ -1,6 +1,14 @@
 package app.switchback
 
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import app.switchback.settings.SettingsScreen
+import app.switchback.settings.Sharing
+import app.switchback.settings.WelcomeScreen
+import kotlinx.coroutines.launch
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -105,6 +113,33 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
         if (hv.rec.value.exists) tab = Tab.Map
     }
 
+    val app = LocalContext.current.applicationContext as SwitchbackApp
+    val privacy by app.privacy.state.collectAsState()
+    val trail by hv.trail.collectAsState()
+    val scope = rememberCoroutineScope()
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    fun chooseSharing(s: Sharing) {
+        app.privacy.setSharing(s)
+        when (s) {
+            Sharing.All -> scope.launch { hv.repo.setAllShared(true) }
+            Sharing.None -> scope.launch { hv.repo.setAllShared(false) }
+            else -> Unit
+        }
+    }
+
+    // First launch: choose sharing and research before anything else.
+    if (privacy.sharing == Sharing.Unset) {
+        WelcomeScreen { sharing, research, usage ->
+            app.privacy.setResearch(research)
+            app.privacy.setUsageStats(usage)
+            chooseSharing(sharing)
+        }
+        return
+    }
+
+    BackHandler(enabled = showSettings) { showSettings = false }
+
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(p.bg)) {
         // Header
         Row(
@@ -117,6 +152,11 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
                 Modifier.padding(start = 8.dp).weight(1f),
                 style = TextStyle(fontFamily = BarlowCondensed, fontWeight = FontWeight.Bold, fontSize = 23.sp, color = p.ink),
             )
+            Box(
+                Modifier.padding(end = 8.dp).size(36.dp).clip(CircleShape).border(1.dp, p.line, CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = "Settings") { showSettings = true },
+                contentAlignment = Alignment.Center,
+            ) { Icon(SbIcons.Gear, contentDescription = "Settings", tint = p.ink, modifier = Modifier.size(18.dp)) }
             ThemeChip(mode, dark) {
                 val next = mode.next()
                 onThemeChange(next)
@@ -165,6 +205,18 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
                 }
             }
         }
+    }
+    if (showSettings) {
+        Box(Modifier.fillMaxSize().background(p.bg).statusBarsPadding().navigationBarsPadding()) {
+            SettingsScreen(
+                privacy, trail.hikes.count { it.shared },
+                onSharing = ::chooseSharing,
+                onResearch = app.privacy::setResearch,
+                onUsage = app.privacy::setUsageStats,
+                onClose = { showSettings = false },
+            )
+        }
+    }
     }
 }
 

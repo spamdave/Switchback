@@ -109,6 +109,7 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
 
     val trail by hv.trail.collectAsState()
     val rec by hv.rec.collectAsState()
+    val privacy by (LocalContext.current.applicationContext as app.switchback.SwitchbackApp).privacy.state.collectAsState()
     val sheet = hv.sheet
     val review = hv.review
     val proj = trail.proj
@@ -345,13 +346,13 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
             val sheetMax = boxH * .68f
             when (sheet) {
                 Sheet.Review -> if (review != null && rec.points.size > 1) ReviewSheet(
-                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax, rec.elevStep,
+                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax, rec.elevStep, privacy.sharing,
                     onTrim = hv::trimRange, onTrimDrive = { hv.trimDrive(); toast.show("Drive trimmed off") },
                     onDiscard = { hv.discardHike(); toast.show("Hike discarded") },
-                    onSave = { name, note -> hv.saveHike(name, note) { toast.show(it) } },
+                    onSave = { name, note, share -> hv.saveHike(name, note, share) { toast.show(it) } },
                 )
                 is Sheet.HikeDetail -> trail.hikes.firstOrNull { it.id == sheet.id }?.let { h ->
-                    HikeSheet(h, sheetMax, onDelete = { hv.deleteHike(h.id); toast.show("Hike deleted") }, onClose = hv::closeSheet)
+                    HikeSheet(h, sheetMax, privacy.sharing, onShare = { hv.setShared(h.id, it) }, onDelete = { hv.deleteHike(h.id); toast.show("Hike deleted") }, onClose = hv::closeSheet)
                 } ?: LaunchedEffect(sheet.id) { hv.closeSheet() }
                 is Sheet.EdgeDetail -> EdgeSheet(
                     net, sheet.edge, me, sheetMax,
