@@ -53,7 +53,11 @@ object Track {
 
     fun currentSpeed(pts: List<TrackPoint>): Double = if (pts.size < 2) 0.0 else speedOver(pts, pts.size - 1, 10.0)
 
-    fun stats(pts: List<TrackPoint>, a: Int = 0, b: Int = pts.size - 1): HikeStats {
+    /**
+     * [elevStep] is the climb threshold: the prototype's 4 m suits barometric elevation; GPS-only
+     * elevation needs [Elevation.GPS_STEP_M] (see [Elevation]).
+     */
+    fun stats(pts: List<TrackPoint>, a: Int = 0, b: Int = pts.size - 1, elevStep: Double = ELEV_STEP_M): HikeStats {
         if (b - a < 1) return HikeStats()
         val total = pts[b].t - pts[a].t
         var ref = pts[a].e
@@ -80,7 +84,7 @@ object Track {
             }
             if (vw > top) top = vw
             val df = p.e - ref
-            if (df > ELEV_STEP_M) { gain += df; ref = p.e } else if (df < -ELEV_STEP_M) { loss -= df; ref = p.e }
+            if (df > elevStep) { gain += df; ref = p.e } else if (df < -elevStep) { loss -= df; ref = p.e }
             if (p.e > high) high = p.e
         }
         return HikeStats(
