@@ -64,7 +64,13 @@ class FakeSupabase {
                 users += id
                 ok(JSONObject().put("access_token", id).put("refresh_token", "r-$id").put("expires_in", 3600).put("user", JSONObject().put("id", id)).toString())
             }
-            path == "/rest/v1/usage_daily" && r.method == "POST" -> { usage += rows(); ok() }
+            path == "/rest/v1/usage_daily" && r.method == "POST" -> {
+                val new = rows()
+                // Like the real server: write-only, so a repeat is a 409 conflict rather than a silent skip.
+                if (new.any { n -> usage.any { it.getString("install_id") == n.getString("install_id") && it.getString("day") == n.getString("day") } }) {
+                    MockResponse().setResponseCode(409).setBody("""{"code":"23505","message":"duplicate key"}""")
+                } else { usage += new; ok() }
+            }
             user == null -> MockResponse().setResponseCode(401).setBody("""{"message":"no account"}""")
             path == "/rest/v1/shared_hikes" && r.method == "POST" -> { rows().forEach { shared[it.getString("id")] = it.put("user_id", user) }; ok() }
             path == "/rest/v1/shared_hikes" && r.method == "DELETE" -> { shared.remove(u.queryParameter("id")!!.removePrefix("eq.")); ok() }
@@ -185,6 +191,13 @@ class SyncTest {
         assertEquals(prefs.installId, row.getString("install_id"))
         assertTrue("no account for counts", fake.users.isEmpty())
         assertEquals(1, usage.finishedDays().size + 1) // today's count waits for tomorrow
+
+        // A day sent before (say the app died before forgetting it) comes back as a 409 and counts as done.
+        ctx.getSharedPreferences("switchback-usage", Context.MODE_PRIVATE).edit()
+            .putString("days", JSONObject().put(yesterday, JSONObject().put("hikes", 2)).toString()).commit()
+        sync.run()
+        assertEquals(1, fake.usage.size)
+        assertTrue(usage.finishedDays().isEmpty())
 
         prefs.usageStats = false
         usage.count("hikes")

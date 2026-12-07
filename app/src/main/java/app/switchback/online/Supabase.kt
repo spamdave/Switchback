@@ -95,9 +95,18 @@ class Supabase(context: Context, private val url: String = BuildConfig.SUPABASE_
         call("POST", "/rest/v1/$table?on_conflict=${enc(onConflict)}", rows, prefer = "resolution=merge-duplicates,return=minimal")
     }
 
-    /** Inserts rows, silently skipping ones that already exist. */
+    /**
+     * Inserts rows one by one, treating "already there" (409) as done. Used for write-only tables, where an
+     * insert-or-ignore would need read access the server deliberately doesn't give.
+     */
     suspend fun insertIgnoringDuplicates(table: String, rows: JSONArray) {
-        call("POST", "/rest/v1/$table", rows, prefer = "resolution=ignore-duplicates,return=minimal")
+        for (i in 0 until rows.length()) {
+            try {
+                call("POST", "/rest/v1/$table", JSONArray().put(rows.get(i)), prefer = "return=minimal")
+            } catch (e: ApiException) {
+                if (e.code != 409) throw e
+            }
+        }
     }
 
     /** Deletes rows matching PostgREST [filter], e.g. "id=eq.123". */
@@ -119,7 +128,8 @@ class Supabase(context: Context, private val url: String = BuildConfig.SUPABASE_
                 c.connectTimeout = 15_000
                 c.readTimeout = 30_000
                 c.setRequestProperty("apikey", anonKey)
-                c.setRequestProperty("Authorization", "Bearer ${token ?: anonKey}")
+                // The publishable key goes in apikey only; Authorization carries a user's token once there is one.
+                token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
                 c.setRequestProperty("Accept", "application/json")
                 prefer?.let { c.setRequestProperty("Prefer", it) }
                 if (body != null) {

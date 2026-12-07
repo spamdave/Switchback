@@ -154,18 +154,23 @@ class Sync(private val db: SwitchbackDatabase, private val api: Supabase, privat
 
         /** Sync soon, once there's a connection. Called after saving, sharing changes, settings and sign-in. */
         fun request(context: Context) {
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                "sync", ExistingWorkPolicy.APPEND_OR_REPLACE,
-                OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online).build(),
-            )
+            // Never let a scheduling problem break saving or settings; the twice-daily sync catches up.
+            runCatching {
+                WorkManager.getInstance(context).enqueueUniqueWork(
+                    "sync", ExistingWorkPolicy.APPEND_OR_REPLACE,
+                    OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(online).build(),
+                )
+            }
         }
 
         /** A background sync twice a day, for usage counts of finished days. */
         fun schedule(context: Context) {
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(
-                "sync-periodic", ExistingPeriodicWorkPolicy.KEEP,
-                PeriodicWorkRequestBuilder<SyncWorker>(12, TimeUnit.HOURS).setConstraints(online).build(),
-            )
+            runCatching {
+                WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+                    "sync-periodic", ExistingPeriodicWorkPolicy.KEEP,
+                    PeriodicWorkRequestBuilder<SyncWorker>(12, TimeUnit.HOURS).setConstraints(online).build(),
+                )
+            }
         }
     }
 }
