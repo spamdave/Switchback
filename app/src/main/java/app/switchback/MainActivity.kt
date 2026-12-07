@@ -9,6 +9,7 @@ import app.switchback.settings.SettingsScreen
 import app.switchback.settings.Sharing
 import app.switchback.settings.WelcomeScreen
 import kotlinx.coroutines.launch
+import app.switchback.online.Sync
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -120,18 +121,29 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
     var showSettings by rememberSaveable { mutableStateOf(false) }
     fun chooseSharing(s: Sharing) {
         app.privacy.setSharing(s)
-        when (s) {
-            Sharing.All -> scope.launch { hv.repo.setAllShared(true) }
-            Sharing.None -> scope.launch { hv.repo.setAllShared(false) }
-            else -> Unit
+        scope.launch {
+            when (s) {
+                Sharing.All -> hv.repo.setAllShared(true)
+                Sharing.None -> hv.repo.setAllShared(false)
+                else -> Unit
+            }
+            Sync.request(app)
         }
+    }
+    fun chooseResearch(on: Boolean) {
+        app.privacy.setResearch(on)
+        Sync.request(app) // uploads while on; deletes research uploads after opting out
+    }
+    fun chooseUsage(on: Boolean) {
+        app.privacy.setUsageStats(on)
+        if (!on) app.usage.clear()
     }
 
     // First launch: choose sharing and research before anything else.
     if (privacy.sharing == Sharing.Unset) {
         WelcomeScreen { sharing, research, usage ->
-            app.privacy.setResearch(research)
-            app.privacy.setUsageStats(usage)
+            chooseResearch(research)
+            chooseUsage(usage)
             chooseSharing(sharing)
         }
         return
@@ -211,9 +223,18 @@ internal fun AppScaffold(mode: ThemeMode, dark: Boolean, onThemeChange: (ThemeMo
             SettingsScreen(
                 privacy, trail.hikes.count { it.shared },
                 onSharing = ::chooseSharing,
-                onResearch = app.privacy::setResearch,
-                onUsage = app.privacy::setUsageStats,
+                onResearch = ::chooseResearch,
+                onUsage = ::chooseUsage,
                 onClose = { showSettings = false },
+                online = app.supabase.configured,
+                onDeleteOnline = {
+                    scope.launch {
+                        val ok = runCatching { app.sync.deleteEverything() }.isSuccess
+                        app.privacy.setSharing(Sharing.None)
+                        app.privacy.setResearch(false)
+                        toast.show(if (ok) "Your online data is deleted" else "Couldn’t reach the server. Try again when you’re online.")
+                    }
+                },
             )
         }
     }

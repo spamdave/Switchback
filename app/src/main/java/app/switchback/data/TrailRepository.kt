@@ -44,7 +44,10 @@ data class Hike(
 /** A hike projected into the network's local metres, for drawing. */
 class HikeXY(val pts: List<TrackPoint>, val marks: List<XY>, val stubs: List<Pair<XY, Double>>)
 
-/** Everything derived from saved hikes. [proj] is null until there's an origin (first hike or first fix). */
+/**
+ * Everything derived from saved hikes, plus community hikes shared by others in the area on screen.
+ * [proj] is null until there's an origin (first hike or first fix).
+ */
 class TrailState(
     val proj: LocalProjection?,
     val hikes: List<Hike>,
@@ -54,8 +57,17 @@ class TrailState(
 ) {
     fun xy(id: Long): HikeXY? = xy[id]
 
+    /** Walked on at least one of your own hikes, as opposed to only by the community. */
+    fun isMine(e: app.switchback.engine.trailnet.Edge): Boolean = e.walked.any { !it.startsWith(COMMUNITY_PREFIX) }
+
+    /** Length of trail you've walked yourself. */
+    val ownLength: Double get() = net.edges.filter(::isMine).sumOf { it.len }
+
     companion object {
         val EMPTY = TrailState(null, emptyList(), TrailNetwork.build(emptyList()), emptyList(), emptyMap())
+
+        /** Network hike ids from the community map start with this. */
+        const val COMMUNITY_PREFIX = "c:"
     }
 }
 
@@ -86,8 +98,15 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
      */
     private val origin = MutableStateFlow(prefs.origin)
 
-    val state: StateFlow<TrailState> = combine(dao.observeHikes(), dao.observeTrailNames(), origin) { _, _, o -> o }
-        .mapLatest { o -> load(o) }
+    /** Community hikes for the area on screen (see [setCommunity]). */
+    private val community = MutableStateFlow<List<app.switchback.online.CommunityHike>>(emptyList())
+
+    fun setCommunity(hikes: List<app.switchback.online.CommunityHike>) {
+        community.value = hikes
+    }
+
+    val state: StateFlow<TrailState> = combine(dao.observeHikes(), dao.observeTrailNames(), origin, community) { _, _, o, c -> o to c }
+        .mapLatest { (o, c) -> load(o, c) }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, TrailState.EMPTY)
 
@@ -107,7 +126,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
         }
     }
 
-    private suspend fun load(o: LatLon?): TrailState {
+    private suspend fun load(o: LatLon?, community: List<app.switchback.online.CommunityHike> = emptyList()): TrailState {
         val hikes = dao.hikes()
         val points = dao.allPoints().groupBy { it.hikeId }
         val marks = dao.allMarks().groupBy { it.hikeId }
@@ -141,8 +160,18 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
                 h.stubs.map { proj.toXY(it.lat, it.lon) to it.bearingDeg.toDouble() },
             )
         }
+        // Others' hikes join the network, minus the copies of your own shared hikes.
+        val mine = hikes.mapNotNull { it.remoteId }.toSet()
+        val others = community.filter { it.id !in mine && it.points.size > 1 }.map { c ->
+            NetHike(
+                TrailState.COMMUNITY_PREFIX + c.id, c.startedAt, c.hasAlt,
+                c.points.map { p -> proj.toXY(p[0], p[1]).let { TrackPoint(it.x, it.y, p[2], p.getOrElse(3) { 0.0 }, p.getOrElse(4) { 0.0 } > 0) } },
+                c.marks.map { m -> proj.toXY(m[0], m[1]) },
+                c.stubs.map { s -> proj.toXY(s[0], s[1]) to s.getOrElse(2) { 0.0 } },
+            )
+        }
         val net = TrailNetwork.build(
-            list.map { h -> xy.getValue(h.id).let { NetHike(h.id.toString(), h.date, h.hasAlt, it.pts, it.marks, it.stubs) } },
+            list.map { h -> xy.getValue(h.id).let { NetHike(h.id.toString(), h.date, h.hasAlt, it.pts, it.marks, it.stubs) } } + others,
             names.map { n -> proj.toXY(n.lat, n.lon).let { NamedPoint(it.x, it.y, n.name) } },
         )
         return TrailState(proj, list, net, names, xy)

@@ -142,7 +142,14 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
                 .zoom(if (vm.fix != null) FIX_ZOOM else if (start != null) 14.0 else 3.0)
                 .build()
             m.addOnCameraMoveListener { cameraTick++ }
-            m.addOnCameraIdleListener { cameraTick++ }
+            m.addOnCameraIdleListener {
+                cameraTick++
+                // Community trails for what's on screen, once zoomed in to about town scale.
+                if (m.cameraPosition.zoom >= 11) {
+                    val b = m.projection.visibleRegion.latLngBounds
+                    hv.loadCommunity(b.latitudeSouth, b.latitudeNorth, b.longitudeWest, b.longitudeEast)
+                }
+            }
             m.addOnCameraMoveStartedListener { reason ->
                 if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) hv.follow = false
             }
@@ -248,7 +255,7 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
                         else -> null
                     }
                     val me = hv.meXY(vm.fix)
-                    drawNet(sm, p, net, tm, me, dim = sheet == Sheet.Review || sheet is Sheet.HikeDetail, highlight = highlight, route = (sheet as? Sheet.Planner)?.route)
+                    drawNet(sm, p, net, tm, me, dim = sheet == Sheet.Review || sheet is Sheet.HikeDetail, highlight = highlight, route = (sheet as? Sheet.Planner)?.route, mine = trail::isMine)
                     when {
                         sheet == Sheet.Review && review != null && rec.points.size > 1 -> {
                             val pts = rec.points

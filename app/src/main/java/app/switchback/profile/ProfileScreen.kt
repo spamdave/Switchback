@@ -111,16 +111,19 @@ fun ProfileScreen(trail: TrailState, onOpenHike: (Long) -> Unit, onGoToMap: () -
                 ),
             )
 
+            // Only trails you've walked yourself count here, not community trails on the map.
+            val own = net.edges.filter(trail::isMine)
+            val ownNodes = net.nodes.filter { n -> own.any { it.a === n || it.b === n } || n.marked }
             SectionTitle("Trail map")
             StatsGrid(
                 listOf(
-                    "Trail mapped" to Units.distance(net.totalLength - net.bushwhackLength),
-                    "Bushwhack paths" to Units.distance(net.bushwhackLength),
-                    "Trail sections" to "${net.edges.size}",
-                    "Junctions" to "${net.nodes.count { net.degree(it) >= 3 || it.marked }}",
-                    "Unexplored leads" to "${net.stubs.size}",
+                    "Trail mapped" to Units.distance(own.filter { it.kind != app.switchback.engine.trailnet.EdgeKind.Bushwhack }.sumOf { it.len }),
+                    "Bushwhack paths" to Units.distance(own.filter { it.kind == app.switchback.engine.trailnet.EdgeKind.Bushwhack }.sumOf { it.len }),
+                    "Trail sections" to "${own.size}",
+                    "Junctions" to "${ownNodes.count { net.degree(it) >= 3 || it.marked }}",
+                    "Unexplored leads" to "${net.stubs.count { it.node in ownNodes }}",
                     "Leads explored" to "${net.explored}",
-                    "New this month" to Units.distance(net.edges.filter { it.first >= monthStart }.sumOf { it.len }),
+                    "New this month" to Units.distance(own.filter { it.first >= monthStart }.sumOf { it.len }),
                 ),
             )
 

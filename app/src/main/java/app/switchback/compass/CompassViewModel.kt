@@ -77,6 +77,7 @@ class CompassViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleLock(): Boolean {
+        (getApplication<android.app.Application>() as app.switchback.SwitchbackApp).usage.count("compass_lock")
         locked = !locked
         prefs.locked = locked
         prefs.target = target

@@ -43,6 +43,7 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
         get() = prefs.lastLat.takeUnless { it.isNaN() }?.let { Fix(it, prefs.lastLon, 0f) }
 
     fun selectLayer(l: MapLayer) {
+        if (l != layer) (getApplication<android.app.Application>() as app.switchback.SwitchbackApp).usage.count("layer_${l.key}")
         layer = l
         prefs.layer = l.key
     }

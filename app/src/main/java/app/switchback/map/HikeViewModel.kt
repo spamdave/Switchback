@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.switchback.SwitchbackApp
+import app.switchback.online.Community
+import app.switchback.online.Sync
 import app.switchback.data.NewHike
 import app.switchback.data.TrailState
 import app.switchback.engine.Angles
@@ -101,6 +103,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------ recording
 
     fun startHike() {
+        sb.usage.count("recordings_started")
         sheet = Sheet.None
         follow = true
         recorder.start()
@@ -157,7 +160,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
         val r = review ?: return
         val s = rec.value
         val t0 = s.t0 ?: return
-        val before = trail.value.net.totalLength
+        val before = trail.value.ownLength
         val finalName = name.ifBlank { defaultName(t0 + (s.points[r.a].t * 1000).toLong()) }
         viewModelScope.launch {
             repo.save(
@@ -169,7 +172,12 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
             recorder.saved()
             review = null
             sheet = Sheet.None
-            val gained = trail.value.net.totalLength - before
+            sb.usage.count("hikes")
+            sb.usage.count("distance_m", Track.stats(s.points, r.a, r.b).dist)
+            sb.usage.count("moving_s", Track.stats(s.points, r.a, r.b).moving)
+            if (share) sb.usage.count("hikes_shared")
+            Sync.request(getApplication())
+            val gained = trail.value.ownLength - before
             onSaved(if (gained > 20) "Saved. Unlocked ${Units.distance(gained)} of new trail" else "Saved “$finalName”")
         }
     }
@@ -189,6 +197,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
         if (!s.active) return
         val cur = s.cur ?: run { toast("Wait for a GPS fix first."); return }
         fun done(a: Track.Averaged?) {
+            if (a != null) sb.usage.count("intersections")
             if (a != null) toast("Intersection marked from ${a.n} fixes, about ±${"%.1f".format(a.acc)} m")
         }
         val good = goodFixes()
@@ -239,6 +248,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
                 else {
                     val (b, walked) = r
                     val dir = "${Angles.cardinal(b)} (${Math.round(b)}°)"
+                    sb.usage.count("stubs")
                     toast(if (walked) "Stub saved, heading $dir" else "Stub saved using the compass, heading $dir")
                 }
             },
@@ -254,6 +264,31 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ hikes, trails, routes
 
+    private val community = Community(sb.supabase)
+    private var communityBox: DoubleArray? = null
+    private var communityJob: kotlinx.coroutines.Job? = null
+
+    /**
+     * Loads community trails for the area on screen, padded by half a screen each way so small pans don't
+     * refetch. Skipped while the view is still inside the last area loaded.
+     */
+    fun loadCommunity(minLat: Double, maxLat: Double, minLon: Double, maxLon: Double) {
+        if (!sb.supabase.configured) return
+        val b = communityBox
+        if (b != null && minLat >= b[0] && maxLat <= b[1] && minLon >= b[2] && maxLon <= b[3]) return
+        val dLat = (maxLat - minLat) / 2
+        val dLon = (maxLon - minLon) / 2
+        val box = doubleArrayOf(minLat - dLat, maxLat + dLat, minLon - dLon, maxLon + dLon)
+        communityJob?.cancel()
+        communityJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(600) // let the map settle
+            runCatching { community.inArea(box[0], box[1], box[2], box[3]) }.onSuccess {
+                communityBox = box
+                repo.setCommunity(it)
+            }
+        }
+    }
+
     fun requestFit() {
         fitRequest++
     }
@@ -263,7 +298,10 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
         fitRequest++
     }
 
-    fun setShared(id: Long, shared: Boolean) = viewModelScope.launch { repo.setShared(id, shared) }
+    fun setShared(id: Long, shared: Boolean) = viewModelScope.launch {
+        repo.setShared(id, shared)
+        Sync.request(getApplication())
+    }
 
     fun deleteHike(id: Long) = viewModelScope.launch {
         repo.delete(id)
@@ -284,6 +322,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openPlanner(n: Node) {
+        sb.usage.count("planner_opened")
         sheet = Sheet.Planner(Route(n, emptyList()))
     }
 

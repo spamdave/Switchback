@@ -184,20 +184,24 @@ fun DrawScope.drawNet(
     dim: Boolean,
     highlight: Set<Edge>?,
     route: Route?,
+    /** Trails you've walked yourself; community-only trails draw lighter and thinner. */
+    mine: (Edge) -> Boolean = { true },
 ) {
     if (net.edges.isEmpty()) return
     val d = density
     val w = (sm.s * 7).coerceIn(3.0, 6.0).toFloat()
     for (e in net.edges) {
         val hl = highlight?.contains(e) == true
-        val alpha = if (dim || (highlight != null && !hl)) .45f else 1f
+        val own = mine(e)
+        val alpha = (if (dim || (highlight != null && !hl)) .45f else 1f) * (if (own || hl) 1f else .6f)
+        val ew = if (own || hl) w else w * .7f
         val s = e.pts.map { sm.toS(it.x, it.y) }
         val bw = e.kind == EdgeKind.Bushwhack
         val dash = if (bw) floatArrayOf(1 * d, 10 * d) else null
-        polyline(s, p.halo, (w + if (hl) 8 else 5) * d, dash, alpha)
-        if (hl) polyline(s, p.accent, (w + 5) * d, null, alpha)
+        polyline(s, p.halo, (ew + if (hl) 8 else 5) * d, dash, alpha)
+        if (hl) polyline(s, p.accent, (ew + 5) * d, null, alpha)
         val color = if (bw) p.past else p.difficulty(net.difficulty(e, net.awayFrom(e, me)))
-        polyline(s, color, (if (bw) w + 1 else w) * d, dash, alpha)
+        polyline(s, color, (if (bw) ew + 1 else ew) * d, dash, alpha)
     }
     route?.legs?.forEach { l ->
         val fwd = l.from === l.e.a
