@@ -56,4 +56,23 @@ class Prefs(context: Context) {
     var elevationRefiltered: Boolean
         get() = sp.getBoolean("elevationRefiltered", false)
         set(v) = sp.edit { putBoolean("elevationRefiltered", v) }
+
+    /** Sharing choice: "unset" until the first-launch privacy screen, then "none", "all" or "ask". */
+    var sharing: String
+        get() = sp.getString("sharing", "unset") ?: "unset"
+        set(v) = sp.edit { putString("sharing", v) }
+
+    /** Opted in to development research: full hikes are uploaded for review. Off unless chosen. */
+    var research: Boolean
+        get() = sp.getBoolean("research", false)
+        set(v) = sp.edit { putBoolean("research", v) }
+
+    /** Anonymous usage counts (no locations). On unless turned off. */
+    var usageStats: Boolean
+        get() = sp.getBoolean("usageStats", true)
+        set(v) = sp.edit { putBoolean("usageStats", v) }
+
+    /** Random id for anonymous usage counts; not tied to any account. */
+    val installId: String
+        get() = sp.getString("installId", null) ?: java.util.UUID.randomUUID().toString().also { id -> sp.edit { putString("installId", id) } }
 }

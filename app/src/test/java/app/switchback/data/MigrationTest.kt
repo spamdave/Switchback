@@ -134,6 +134,28 @@ class MigrationTest {
     }
 
     @Test
+    fun v3HikesStartUnsharedInV4() {
+        val name = "v3-to-v4.db"
+        helper.createDatabase(name, 3).apply {
+            execSQL("INSERT INTO hikes (id, name, note, started_at, has_altitude, distance_m) VALUES (9, 'Ridge loop', '', 1700000000000, 1, 4200.0)")
+            execSQL("INSERT INTO track_points (hike_id, seq, lat, lon, t_seconds, elevation_m, bushwhack) VALUES (9, 0, 45.0, -122.0, 0.0, 100.0, 0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(name, 4, true, *SwitchbackDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT name, distance_m, shared, share_synced, research_synced, remote_id FROM hikes WHERE id = 9").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Ridge loop", c.getString(0))
+                assertEquals(4200.0, c.getDouble(1), 0.0)
+                assertEquals(0, c.getInt(2))
+                assertEquals(0, c.getInt(3))
+                assertEquals(0, c.getInt(4))
+                assertTrue(c.isNull(5))
+            }
+            db.query("SELECT COUNT(*) FROM track_points").use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
+        }
+    }
+
+    @Test
     fun destructiveMigrationIsNeverEnabled() {
         val offenders = File("src").walkTopDown()
             .filter { it.isFile && it.extension in setOf("kt", "java") && it.name != "MigrationTest.kt" }

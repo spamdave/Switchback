@@ -65,6 +65,12 @@ interface HikeDao {
 
     @androidx.room.Update suspend fun updateHike(h: HikeEntity)
 
+    @Query("UPDATE hikes SET shared = :shared, share_synced = 0 WHERE id = :id")
+    suspend fun setShared(id: Long, shared: Boolean)
+
+    @Query("SELECT * FROM hikes WHERE id = :id")
+    suspend fun hike(id: Long): HikeEntity?
+
     @androidx.room.Update suspend fun updatePoints(p: List<TrackPointEntity>)
 
     @Query("DELETE FROM trail_names WHERE id IN (:ids)")

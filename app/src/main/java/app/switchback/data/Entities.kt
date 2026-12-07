@@ -29,6 +29,14 @@ data class HikeEntity(
     @ColumnInfo(name = "high_m", defaultValue = "0") val highM: Double = 0.0,
     @ColumnInfo(name = "top_speed_ms", defaultValue = "0") val topSpeedMs: Double = 0.0,
     @ColumnInfo(name = "bushwhack_m", defaultValue = "0") val bushwhackM: Double = 0.0,
+    /** v4: shared to the community trail map (privacy zone applied before upload). */
+    @ColumnInfo(name = "shared", defaultValue = "0") val shared: Boolean = false,
+    /** v4: the server has this hike's current sharing state. */
+    @ColumnInfo(name = "share_synced", defaultValue = "0") val shareSynced: Boolean = false,
+    /** v4: uploaded for development research (only with research opt-in). */
+    @ColumnInfo(name = "research_synced", defaultValue = "0") val researchSynced: Boolean = false,
+    /** v4: the hike's id on the server, made on first upload. */
+    @ColumnInfo(name = "remote_id") val remoteId: String? = null,
 )
 
 @Entity(

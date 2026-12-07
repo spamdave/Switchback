@@ -24,6 +24,16 @@ object Migrations {
         }
     }
 
+    /** v4: per-hike sharing state and server sync flags. */
+    val MIGRATION_3_4 = object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (col in listOf("shared", "share_synced", "research_synced")) {
+                db.execSQL("ALTER TABLE `hikes` ADD COLUMN `$col` INTEGER NOT NULL DEFAULT 0")
+            }
+            db.execSQL("ALTER TABLE `hikes` ADD COLUMN `remote_id` TEXT")
+        }
+    }
+
     private val CREATE_V2 = listOf(
         "CREATE TABLE IF NOT EXISTS `recording_state` (`id` INTEGER NOT NULL, `started_at` INTEGER, `active` INTEGER NOT NULL, `has_altitude` INTEGER NOT NULL, `bushwhack` INTEGER NOT NULL, `new_distance_m` REAL NOT NULL, PRIMARY KEY(`id`))",
         "CREATE TABLE IF NOT EXISTS `recording_points` (`seq` INTEGER NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `t_seconds` REAL NOT NULL, `elevation_m` REAL NOT NULL, `bushwhack` INTEGER NOT NULL, `known` INTEGER NOT NULL, PRIMARY KEY(`seq`))",
