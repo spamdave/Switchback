@@ -163,7 +163,7 @@ class HikeScreensRenderTest {
                 Box(Modifier.fillMaxSize().background(p.mapBg)) {
                     Column(Modifier.align(Alignment.BottomCenter)) {
                         PlannerSheet(net, route, null, null, trail.hikes, 330.dp, {}, {}, {}, {})
-                        ReviewSheet(pts, Review(0, pts.size - 1, Track.detectDrive(pts)), System.currentTimeMillis(), 1, 0, true, 420.dp, { _, _ -> }, {}, {}, { _, _ -> })
+                        ReviewSheet(pts, Review(0, pts.size - 1, Track.detectDrive(pts)), System.currentTimeMillis(), 1, 0, true, 420.dp, 4.0, { _, _ -> }, {}, {}, { _, _ -> })
                     }
                 }
             }

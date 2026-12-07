@@ -84,10 +84,12 @@ fun GuidedFlowOverlay(flow: Flow, reducedMotion: Boolean, fixes: () -> Pair<Int,
     val progress = remember(flow, index) { Animatable(0f) }
 
     fun next() {
-        if (index + 1 >= flow.steps.size) {
+        var i = index + 1
+        while (i < flow.steps.size && flow.steps[i].skipIf?.invoke() == true) i++
+        if (i >= flow.steps.size) {
             onClose()
             flow.onDone()
-        } else index++
+        } else index = i
     }
 
     LaunchedEffect(flow, index) {
@@ -135,8 +137,14 @@ fun GuidedFlowOverlay(flow: Flow, reducedMotion: Boolean, fixes: () -> Pair<Int,
                     SbButton(step.cta, ::next, Modifier.weight(1f), primary = true, enabled = progress.value >= 1f)
                 }
             } else {
+                // Accept whatever accuracy the fixes so far give, instead of waiting out the timer.
+                val f = fixes()
                 ButtonRow(Modifier.padding(top = 14.dp)) {
-                    SbButton("Cancel", { onClose(); flow.onCancel() }, Modifier.weight(1f))
+                    SbButton("Cancel", { onClose(); flow.onCancel() }, Modifier.weight(.8f))
+                    SbButton(
+                        if (f != null && f.first > 0) "Accept ±${"%.1f".format(f.second)} m" else "Waiting for GPS…",
+                        ::next, Modifier.weight(1.4f), primary = true, enabled = f == null || f.first > 0,
+                    )
                 }
             }
         }

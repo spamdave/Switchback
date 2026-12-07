@@ -261,6 +261,7 @@ fun ReviewSheet(
     stubs: Int,
     hasAlt: Boolean,
     maxHeight: Dp,
+    elevStep: Double = Track.ELEV_STEP_M,
     onTrim: (Int, Int) -> Unit,
     onTrimDrive: () -> Unit,
     onDiscard: () -> Unit,
@@ -302,7 +303,7 @@ fun ReviewSheet(
                 SbButton("Trim it", onTrimDrive, primary = true, minHeight = 38.dp)
             }
         }
-        val s = Track.stats(pts, review.a, review.b)
+        val s = Track.stats(pts, review.a, review.b, elevStep)
         StatsGrid(statsItems(s, marks, stubs, hasAlt), modifier = Modifier.padding(top = 8.dp))
         if (s.bw > 0) Note("${Units.distance(s.bw)} bushwhacked. It’s added to your map as a bushwhack path.")
         ButtonRow(Modifier.padding(top = 14.dp)) {

@@ -66,7 +66,16 @@ class MapViewModel(app: Application) : AndroidViewModel(app) {
         if (status == LocationStatus.Blocked) status = LocationStatus.Finding
     }
 
+    /** Latest compass calibration status (SensorManager.SENSOR_STATUS_*), null without compass data. */
+    var compassAccuracy by mutableStateOf<Int?>(null)
+        private set
+
+    /** Android reports the compass as poorly calibrated, so a figure-8 is worth doing first. */
+    val compassNeedsCalibration: Boolean
+        get() = compassAccuracy?.let { it <= android.hardware.SensorManager.SENSOR_STATUS_ACCURACY_LOW } ?: false
+
     fun onReading(r: CompassReading, nowNanos: Long) {
+        if (compassAccuracy != r.accuracy) compassAccuracy = r.accuracy
         val raw = Angles.norm(r.magneticHeading + declination)
         val dt = if (lastReadingNanos == 0L) 1.0 else (nowNanos - lastReadingNanos) / 1e9
         lastReadingNanos = nowNanos

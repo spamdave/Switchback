@@ -15,6 +15,15 @@ object Migrations {
         }
     }
 
+    /** v3: raw altitude readings per recorded point, for elevation filtering. */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (col in listOf("gps_alt_m", "vacc_m", "baro_m")) {
+                db.execSQL("ALTER TABLE `recording_points` ADD COLUMN `$col` REAL")
+            }
+        }
+    }
+
     private val CREATE_V2 = listOf(
         "CREATE TABLE IF NOT EXISTS `recording_state` (`id` INTEGER NOT NULL, `started_at` INTEGER, `active` INTEGER NOT NULL, `has_altitude` INTEGER NOT NULL, `bushwhack` INTEGER NOT NULL, `new_distance_m` REAL NOT NULL, PRIMARY KEY(`id`))",
         "CREATE TABLE IF NOT EXISTS `recording_points` (`seq` INTEGER NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `t_seconds` REAL NOT NULL, `elevation_m` REAL NOT NULL, `bushwhack` INTEGER NOT NULL, `known` INTEGER NOT NULL, PRIMARY KEY(`seq`))",

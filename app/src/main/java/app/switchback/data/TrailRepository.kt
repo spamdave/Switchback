@@ -68,6 +68,8 @@ class NewHike(
     val b: Int,
     val marks: List<Pair<LatLon, Double>>,
     val stubs: List<Pair<LatLon, Double>>,
+    /** Climb threshold for the points' filtered elevation (see Elevation). */
+    val elevStep: Double = Track.ELEV_STEP_M,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -144,7 +146,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
     /** Saves the trimmed hike and returns its id once the network has been rebuilt with it. */
     suspend fun save(h: NewHike): Long {
         val full = h.points.subList(h.a, h.b + 1)
-        var st = Track.stats(full)
+        var st = Track.stats(full, elevStep = h.elevStep)
         if (!h.hasAlt) st = st.copy(gain = 0.0, loss = 0.0, high = 0.0)
         val t0 = full[0].t
         val simplified = Track.simplify(full)
@@ -167,6 +169,31 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
     }
 
     suspend fun delete(id: Long) = dao.deleteHike(id)
+
+    /**
+     * One-time clean-up of hikes saved before elevation filtering: their stored heights were raw GPS
+     * heights above the ellipsoid. Converts them to sea level where the phone can ([toSeaLevel] returns null
+     * otherwise), filters them like a GPS-only recording, and recomputes climb, descent and high point.
+     */
+    suspend fun refilterElevation(toSeaLevel: (Double, Double, Double) -> Double?) {
+        val hikes = dao.hikes()
+        val points = dao.allPoints().groupBy { it.hikeId }
+        db.withTransaction {
+            for (h in hikes) {
+                if (!h.hasAltitude) continue
+                val ps = points[h.id]?.takeIf { it.size > 1 } ?: continue
+                val prof = app.switchback.engine.track.Elevation.profile(
+                    ps.map { p -> app.switchback.engine.track.Elevation.Sample(p.tSeconds, p.elevationM?.let { e -> toSeaLevel(p.lat, p.lon, e) ?: e }) },
+                )
+                if (!prof.hasAlt) continue
+                val updated = ps.mapIndexed { i, p -> p.copy(elevationM = (prof.e[i] * 10).roundToInt() / 10.0) }
+                dao.updatePoints(updated)
+                // Climb and high point don't depend on position, so a stand-in track is enough.
+                val st = Track.stats(updated.map { TrackPoint(0.0, 0.0, it.tSeconds, it.elevationM ?: 0.0) }, elevStep = prof.step)
+                dao.updateHike(h.copy(gainM = st.gain, lossM = st.loss, highM = st.high))
+            }
+        }
+    }
 
     /** Names a trail: drops names that pointed at it and anchors the new one at its middle (`nameEdge`). */
     suspend fun nameEdge(e: Edge, name: String) {

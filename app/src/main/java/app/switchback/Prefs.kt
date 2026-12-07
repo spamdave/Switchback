@@ -51,4 +51,9 @@ class Prefs(context: Context) {
             return app.switchback.engine.trailnet.LatLon(lat, lon)
         }
         set(v) = sp.edit { putString("originLat", v?.lat?.toString()); putString("originLon", v?.lon?.toString()) }
+
+    /** Hikes saved before elevation filtering have been cleaned up. */
+    var elevationRefiltered: Boolean
+        get() = sp.getBoolean("elevationRefiltered", false)
+        set(v) = sp.edit { putBoolean("elevationRefiltered", v) }
 }

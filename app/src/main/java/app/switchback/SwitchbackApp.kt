@@ -4,6 +4,7 @@ import android.app.Application
 import app.switchback.data.SwitchbackDatabase
 import app.switchback.data.TrailRepository
 import app.switchback.record.Recorder
+import app.switchback.record.SeaLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -28,6 +29,12 @@ class SwitchbackApp : Application() {
         scope.launch {
             recorder.restore()
             _restored.value = true
+            if (!prefs.elevationRefiltered) {
+                val seaLevel = SeaLevel(this@SwitchbackApp)
+                runCatching { repository.refilterElevation(seaLevel::convert) }
+                    .onSuccess { prefs.elevationRefiltered = true }
+                    .onFailure { android.util.Log.e("Switchback", "elevation clean-up failed", it) }
+            }
         }
     }
 }

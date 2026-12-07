@@ -108,6 +108,32 @@ class MigrationTest {
     }
 
     @Test
+    fun v2HikesAndAnUnfinishedRecordingSurviveV3() {
+        val name = "v2-to-v3.db"
+        helper.createDatabase(name, 2).apply {
+            execSQL("INSERT INTO hikes (id, name, note, started_at, has_altitude, distance_m, gain_m) VALUES (3, 'paddle with martin', '', 1700000000000, 1, 5986.0, 518.0)")
+            for (i in 0 until 5) execSQL("INSERT INTO track_points (hike_id, seq, lat, lon, t_seconds, elevation_m, bushwhack) VALUES (3, $i, 27.0, -82.5, $i.0, -24.0, 0)")
+            execSQL("INSERT INTO recording_state (id, started_at, active, has_altitude, bushwhack, new_distance_m) VALUES (1, 1700000000000, 1, 1, 0, 0)")
+            execSQL("INSERT INTO recording_points (seq, lat, lon, t_seconds, elevation_m, bushwhack, known) VALUES (0, 27.0, -82.5, 0.0, -24.0, 0, 0)")
+            close()
+        }
+        helper.runMigrationsAndValidate(name, 3, true, *SwitchbackDatabase.MIGRATIONS).use { db ->
+            db.query("SELECT name, distance_m, gain_m FROM hikes WHERE id = 3").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("paddle with martin", c.getString(0))
+                assertEquals(5986.0, c.getDouble(1), 0.0)
+                assertEquals(518.0, c.getDouble(2), 0.0)
+            }
+            db.query("SELECT COUNT(*) FROM track_points").use { it.moveToFirst(); assertEquals(5, it.getInt(0)) }
+            db.query("SELECT elevation_m, gps_alt_m, baro_m FROM recording_points").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals(-24.0, c.getDouble(0), 0.0)
+                assertTrue(c.isNull(1) && c.isNull(2))
+            }
+        }
+    }
+
+    @Test
     fun destructiveMigrationIsNeverEnabled() {
         val offenders = File("src").walkTopDown()
             .filter { it.isFile && it.extension in setOf("kt", "java") && it.name != "MigrationTest.kt" }

@@ -12,6 +12,7 @@ import app.switchback.engine.trailnet.LatLon
 import app.switchback.engine.trailnet.LocalProjection
 import app.switchback.engine.trailnet.TrailNetwork
 import app.switchback.engine.trailnet.XY
+import app.switchback.engine.track.Elevation
 import app.switchback.engine.track.Track
 import app.switchback.engine.track.TrackPoint
 import kotlinx.coroutines.CoroutineScope
@@ -41,6 +42,8 @@ data class RecState(
     val newDist: Double = 0.0,
     /** Fixes gathered while a guided step (hold still, walk the side trail) is open, else null. */
     val flowFixes: List<Track.Fix>? = null,
+    /** Climb threshold for the filtered elevation profile, set when the hike stops. */
+    val elevStep: Double = Track.ELEV_STEP_M,
 ) {
     val exists get() = active || reviewing
 }
@@ -94,7 +97,9 @@ class Recorder(
             active = st.active,
             reviewing = !st.active,
             t0 = st.startedAt,
-            points = pts.map { r -> xy(r.lat, r.lon).let { TrackPoint(it.x, it.y, r.tSeconds, r.elevationM, r.bushwhack, r.lat, r.lon, r.known) } },
+            points = pts.map { r ->
+                xy(r.lat, r.lon).let { TrackPoint(it.x, it.y, r.tSeconds, r.elevationM, r.bushwhack, r.lat, r.lon, r.known, r.gpsAltM, r.vaccM, r.baroM) }
+            },
             marks = dao.marks().map { m -> xy(m.lat, m.lon).let { RecMark(it.x, it.y, m.lat, m.lon, m.accuracyM) } },
             stubs = dao.stubs().map { s -> xy(s.lat, s.lon).let { RecStub(it.x, it.y, s.lat, s.lon, s.bearingDeg) } },
             cur = pts.lastOrNull()?.let { xy(it.lat, it.lon) },
@@ -102,6 +107,26 @@ class Recorder(
             bw = st.bushwhack,
             newDist = st.newDistanceM,
         )
+        if (!st.active) _state.update { withProfile(it) }
+    }
+
+    /** Replaces raw elevations with the filtered profile (see [Elevation]). */
+    private fun withProfile(s: RecState): RecState {
+        val prof = Elevation.profile(s.points.map { Elevation.Sample(it.t, it.gps ?: if (it.baro == null) it.e else null, it.vacc, it.baro) })
+        if (prof.e.size != s.points.size) return s
+        return s.copy(
+            points = s.points.mapIndexed { i, p -> p.copy(e = prof.e[i]) },
+            hasAlt = prof.hasAlt,
+            elevStep = prof.step,
+        )
+    }
+
+    /** Current elevation from the filtered profile of the last few minutes, for the live panel. */
+    fun liveElevation(): Double? {
+        val pts = _state.value.points.takeLast(300)
+        if (pts.isEmpty()) return null
+        val prof = Elevation.profile(pts.map { Elevation.Sample(it.t, it.gps, it.vacc, it.baro) })
+        return if (prof.hasAlt) prof.e.last() else null
     }
 
     fun start() {
@@ -114,8 +139,14 @@ class Recorder(
         persistState()
     }
 
-    /** Ports the prototype's `onFix`: at most one point a second, and none worse than ±50 m. */
-    fun onFix(loc: Location) {
+    /** Fixes from the last few seconds, kept for marking an intersection without waiting. */
+    private val recent = ArrayDeque<Pair<Long, Track.Fix>>()
+
+    /**
+     * Ports the prototype's `onFix`: at most one point a second, and none worse than ±50 m.
+     * [gpsAlt] is height above sea level (the service converts it), [baro] barometric height if the phone has one.
+     */
+    fun onFix(loc: Location, gpsAlt: Double? = altitude(loc), baro: Double? = null) {
         val s0 = _state.value
         if (!s0.active) return
         repo.ensureOrigin(loc.latitude, loc.longitude, allowMove = false)
@@ -124,9 +155,12 @@ class Recorder(
         val q = p.toXY(loc.latitude, loc.longitude)
         val t = (loc.time - t0) / 1000.0
         val acc = if (loc.hasAccuracy()) loc.accuracy.toDouble() else 10.0
-        val alt = altitude(loc)
+        val alt = gpsAlt
+        val vacc = if (loc.hasVerticalAccuracy()) loc.verticalAccuracyMeters.toDouble() else null
+        recent.addLast(loc.time to Track.Fix(q.x, q.y, acc))
+        while (recent.size > 20) recent.removeFirst()
         var s = s0.copy(
-            t0 = t0, cur = q, acc = acc, hasAlt = s0.hasAlt || alt != null,
+            t0 = t0, cur = q, acc = acc, hasAlt = s0.hasAlt || alt != null || baro != null,
             flowFixes = s0.flowFixes?.plus(Track.Fix(q.x, q.y, acc)),
         )
         val last = s.points.lastOrNull()
@@ -137,12 +171,12 @@ class Recorder(
         }
         val known = net.nearestOnNet(q.x, q.y, TrailNetwork.MATCH) != null
         if (last != null && !known && !s.bw) s = s.copy(newDist = s.newDist + hypot(q.x - last.x, q.y - last.y))
-        val pt = TrackPoint(q.x, q.y, t, alt ?: last?.e ?: 0.0, s.bw, loc.latitude, loc.longitude, known)
+        val pt = TrackPoint(q.x, q.y, t, alt ?: last?.e ?: 0.0, s.bw, loc.latitude, loc.longitude, known, alt, vacc, baro)
         s = s.copy(points = s.points + pt)
         _state.value = s
         val seq = s.points.size - 1
         write {
-            dao.addPoint(RecordingPointEntity(seq, pt.lat, pt.lon, pt.t, pt.e, pt.bw, pt.known))
+            dao.addPoint(RecordingPointEntity(seq, pt.lat, pt.lon, pt.t, pt.e, pt.bw, pt.known, pt.gps, pt.vacc, pt.baro))
             dao.putState(stateEntity(s))
         }
     }
@@ -153,14 +187,25 @@ class Recorder(
         else -> null
     }
 
+    /**
+     * Fixes from the last [windowMs] if there are at least [minCount] and every one is within [maxAcc] metres:
+     * a signal good enough to mark an intersection without holding still.
+     */
+    fun goodRecentFixes(nowMs: Long, maxAcc: Double, windowMs: Long = 5000, minCount: Int = 3): List<Track.Fix>? {
+        val r = recent.filter { nowMs - it.first <= windowMs }.map { it.second }
+        return r.takeIf { it.size >= minCount && it.all { f -> f.acc <= maxAcc } }
+    }
+
+    fun latestFixTime(): Long? = recent.lastOrNull()?.first
+
     fun beginFlow() = _state.update { it.copy(flowFixes = emptyList()) }
     fun endFlow() = _state.update { it.copy(flowFixes = null) }
 
     /** Marks the intersection at the average of the fixes taken while holding still. */
-    fun markIntersection(fallback: XY): Track.Averaged? {
+    fun markIntersection(fallback: XY, fixes: List<Track.Fix>? = null): Track.Averaged? {
         val s = _state.value
         val p = proj ?: return null
-        val a = Track.averageFixes(s.flowFixes.orEmpty(), Track.Fix(fallback.x, fallback.y, s.acc ?: 10.0))
+        val a = Track.averageFixes(fixes ?: s.flowFixes.orEmpty(), Track.Fix(fallback.x, fallback.y, s.acc ?: 10.0))
         val ll = p.toLatLon(a.x, a.y)
         _state.update { it.copy(marks = it.marks + RecMark(a.x, a.y, ll.lat, ll.lon, a.acc), flowFixes = null) }
         write { dao.addMark(RecordingMarkEntity(lat = ll.lat, lon = ll.lon, accuracyM = a.acc)) }
@@ -191,7 +236,7 @@ class Recorder(
             discard()
             return false
         }
-        _state.value = s.copy(active = false, reviewing = true, bw = false, flowFixes = null)
+        _state.value = withProfile(s.copy(active = false, reviewing = true, bw = false, flowFixes = null))
         persistState()
         return true
     }

@@ -121,6 +121,10 @@ data class RecordingPointEntity(
     val bushwhack: Boolean,
     /** On already-mapped trail when recorded. */
     val known: Boolean,
+    /** v3: GPS height above sea level, its reported vertical accuracy, and barometric height. */
+    @ColumnInfo(name = "gps_alt_m") val gpsAltM: Double? = null,
+    @ColumnInfo(name = "vacc_m") val vaccM: Double? = null,
+    @ColumnInfo(name = "baro_m") val baroM: Double? = null,
 )
 
 @Entity(tableName = "recording_marks")

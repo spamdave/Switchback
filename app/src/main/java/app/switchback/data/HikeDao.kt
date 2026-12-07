@@ -63,6 +63,10 @@ interface HikeDao {
 
     @Insert suspend fun insertTrailName(n: TrailNameEntity)
 
+    @androidx.room.Update suspend fun updateHike(h: HikeEntity)
+
+    @androidx.room.Update suspend fun updatePoints(p: List<TrackPointEntity>)
+
     @Query("DELETE FROM trail_names WHERE id IN (:ids)")
     suspend fun deleteTrailNames(ids: List<Long>)
 }

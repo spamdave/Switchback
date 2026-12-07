@@ -344,7 +344,7 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
             val sheetMax = boxH * .68f
             when (sheet) {
                 Sheet.Review -> if (review != null && rec.points.size > 1) ReviewSheet(
-                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax,
+                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax, rec.elevStep,
                     onTrim = hv::trimRange, onTrimDrive = { hv.trimDrive(); toast.show("Drive trimmed off") },
                     onDiscard = { hv.discardHike(); toast.show("Hike discarded") },
                     onSave = { name, note -> hv.saveHike(name, note) { toast.show(it) } },
@@ -376,16 +376,16 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
                 )
                 Sheet.None -> if (rec.active) {
                     val stats = Track.stats(rec.points)
-                    val last = rec.points.lastOrNull()
+                    val elev = remember(rec.points.size) { hv.recorder.liveElevation() }
                     RecordingPanel(
                         Live(
                             Units.clock(rec.t0?.let { (now - it) / 1000.0 } ?: 0.0),
                             "%.2f".format(stats.dist * Units.M2MI),
                             "%.1f".format(Track.currentSpeed(rec.points) * Units.MS2MPH),
-                            if (last != null && rec.hasAlt) "%,d".format((last.e * Units.M2FT).roundToInt()) else "—",
+                            if (elev != null) "%,d".format((elev * Units.M2FT).roundToInt()) else "—",
                         ),
                         rec.bw,
-                        onMark = { hv.markIntersection(toast::show) },
+                        onMark = { hv.markIntersection(vm.compassNeedsCalibration, toast::show) },
                         onStub = { hv.stubTrail({ vm.heading }, toast::show) },
                         onBushwhack = {
                             hv.setBushwhack(!rec.bw)

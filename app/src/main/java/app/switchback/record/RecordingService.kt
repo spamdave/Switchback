@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps GPS running while a hike records, including with the screen off or the app in the background.
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
  */
 class RecordingService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val barometer by lazy { Barometer(this) }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -45,14 +47,21 @@ class RecordingService : Service() {
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0,
         )
         val recorder = (application as SwitchbackApp).recorder
+        barometer.start()
+        val seaLevel = SeaLevel(this)
         scope.launch {
-            LocationTracker(this@RecordingService).fixes().collect { recorder.onFix(it) }
+            LocationTracker(this@RecordingService).fixes().collect { loc ->
+                // The geoid conversion reads a model from disk, so do it off the main thread.
+                val alt = withContext(Dispatchers.IO) { seaLevel.altitude(loc) }
+                recorder.onFix(loc, alt, barometer.altitude)
+            }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        barometer.stop()
         scope.cancel()
         super.onDestroy()
     }

@@ -55,6 +55,8 @@ data class FlowStep(
     val skippable: Boolean = false,
     val cta: String = "Continue",
     val step: Pair<Int, Int>? = null,
+    /** Checked when the step comes up: true skips it (the GPS is already good enough). */
+    val skipIf: (() -> Boolean)? = null,
 ) {
     enum class Kind { Figure8, Still, Walk }
 
@@ -161,7 +163,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
             repo.save(
                 NewHike(
                     finalName, note.trim(), t0, s.hasAlt, s.points, r.a, r.b,
-                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon),
+                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep,
                 ),
             )
             recorder.saved()
@@ -174,17 +176,38 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------------ guided steps
 
-    /** Mark the intersection you're standing at: calibrate, then hold still to average fixes. */
-    fun markIntersection(toast: (String) -> Unit) {
+    /** The last few seconds of GPS, if they're all good enough to mark without holding still. */
+    private fun goodFixes() = recorder.goodRecentFixes(System.currentTimeMillis(), QUICK_MARK_ACC_M)
+
+    /**
+     * Mark the intersection you're standing at. Calibrates the compass only if Android says it needs it,
+     * and holds still to average fixes only if the last few seconds of GPS weren't all within ±5 m.
+     * With a good compass and signal it marks straight away.
+     */
+    fun markIntersection(compassNeedsCalibration: Boolean, toast: (String) -> Unit) {
         val s = rec.value
         if (!s.active) return
         val cur = s.cur ?: run { toast("Wait for a GPS fix first."); return }
+        fun done(a: Track.Averaged?) {
+            if (a != null) toast("Intersection marked from ${a.n} fixes, about ±${"%.1f".format(a.acc)} m")
+        }
+        val good = goodFixes()
+        if (!compassNeedsCalibration && good != null) {
+            done(recorder.markIntersection(cur, good))
+            return
+        }
+        val steps = buildList {
+            if (compassNeedsCalibration) add(FlowStep.figure8())
+            // Re-checked after calibrating: the signal may have settled while waving the phone.
+            if (good == null || compassNeedsCalibration) add(FlowStep.still("Hold still at the intersection").copy(skipIf = { goodFixes() != null }))
+        }
         recorder.beginFlow()
         flow = Flow(
-            listOf(FlowStep.figure8().copy(step = 1 to 2), FlowStep.still("Hold still at the intersection").copy(step = 2 to 2)),
+            steps.mapIndexed { i, st -> if (steps.size > 1) st.copy(step = i + 1 to steps.size) else st },
             onDone = {
-                val a = recorder.markIntersection(cur)
-                if (a != null) toast("Intersection marked from ${a.n} fixes, about ±${"%.1f".format(a.acc)} m")
+                // Held still: average what was gathered. Skipped the wait: use the good recent fixes.
+                val held = rec.value.flowFixes.orEmpty().size >= 3 && goodFixes() == null
+                done(recorder.markIntersection(cur, if (held) null else goodFixes()))
             },
             onCancel = { recorder.endFlow() },
         )
@@ -208,7 +231,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
                     "Walk about 20 feet down the trail you’re skipping, turn around, and come back to the intersection. Then tap I’m back.",
                     1, cta = "I’m back", step = 1 to 2,
                 ),
-                FlowStep.still("Hold still back at the intersection").copy(step = 2 to 2),
+                FlowStep.still("Hold still back at the intersection").copy(step = 2 to 2, skipIf = { goodFixes() != null }),
             ),
             onDone = {
                 val r = recorder.stubTrail(heading())
@@ -287,6 +310,9 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     companion object {
+        /** Marking without holding still needs every fix in the last 5 s within this many metres. */
+        const val QUICK_MARK_ACC_M = 5.0
+
         /** "Saturday morning hike" (`defaultName`). */
         fun defaultName(t: Long): String {
             val c = Calendar.getInstance().apply { timeInMillis = t }

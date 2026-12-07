@@ -26,7 +26,7 @@ abstract class SwitchbackDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val NAME = "switchback.db"
 
         /**
@@ -34,7 +34,7 @@ abstract class SwitchbackDatabase : RoomDatabase() {
          * Destructive migration is never allowed: a missing migration must crash in tests, not wipe hikes.
          * MigrationTest enforces both.
          */
-        val MIGRATIONS: Array<Migration> = arrayOf(Migrations.MIGRATION_1_2)
+        val MIGRATIONS: Array<Migration> = arrayOf(Migrations.MIGRATION_1_2, Migrations.MIGRATION_2_3)
 
         fun build(context: Context): SwitchbackDatabase =
             Room.databaseBuilder(context, SwitchbackDatabase::class.java, NAME)

@@ -16,6 +16,10 @@ data class TrackPoint(
     val lat: Double = 0.0,
     val lon: Double = 0.0,
     val known: Boolean = false,
+    /** Raw readings behind [e] while recording: GPS height above sea level, its accuracy, barometric height. */
+    val gps: Double? = null,
+    val vacc: Double? = null,
+    val baro: Double? = null,
 )
 
 /** Hike stats exactly as the prototype's `computeStats`. Distances in metres, times in seconds, speeds m/s. */
