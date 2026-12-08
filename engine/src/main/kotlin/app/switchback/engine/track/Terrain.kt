@@ -56,19 +56,42 @@ object Terrain {
         return h.coerceAtLeast(0.0)
     }
 
+    /** How long a window the barometer is levelled to the terrain over, seconds. */
+    const val BARO_WINDOW_S = 600.0
+
     /**
-     * Elevation profile from terrain heights. With barometer readings, the barometer keeps the shape (it
-     * catches what the terrain model smooths over, like a bridge or a cliff edge) and the terrain model sets
-     * the level. Otherwise the terrain heights, lightly smoothed over ±2 points.
+     * Elevation profile from terrain heights. With barometer readings (and their times [t]), the barometer
+     * keeps the short-term shape (it catches what the terrain model smooths over, like a bridge or a cliff
+     * edge) and the terrain sets the level, matched over a rolling ±10 minutes so the barometer's slow
+     * weather drift is removed. Otherwise the terrain heights, lightly smoothed over ±2 points.
      */
-    fun profile(terrain: List<Double>, baro: List<Double?>? = null): List<Double> {
+    fun profile(terrain: List<Double>, baro: List<Double?>? = null, t: List<Double>? = null): List<Double> {
         val b = baro
         if (b != null && b.size == terrain.size && b.count { it != null } >= b.size / 2 && b.any { it != null }) {
-            val diffs = terrain.indices.mapNotNull { i -> b[i]?.let { terrain[i] - it } }.sorted()
-            val offset = diffs[diffs.size / 2]
             var last = b.first { it != null }!!
-            return b.map { v -> ((v ?: last).also { last = it }) + offset }
+            val filled = b.map { v -> (v ?: last).also { last = it } }
+            val diff = terrain.indices.map { terrain[it] - filled[it] }
+            // Without times, one level for the whole outing (every point in every window).
+            val times = t?.takeIf { it.size == terrain.size } ?: List(terrain.size) { 0.0 }
+            var lo = 0
+            var hi = 0
+            return filled.indices.map { i ->
+                while (times[i] - times[lo] > BARO_WINDOW_S) lo++
+                while (hi + 1 < times.size && times[hi + 1] - times[i] <= BARO_WINDOW_S) hi++
+                val w = (lo..hi).map { diff[it] }.sorted()
+                filled[i] + w[w.size / 2]
+            }
         }
         return terrain.indices.map { i -> (maxOf(0, i - 2)..minOf(terrain.size - 1, i + 2)).map { terrain[it] }.average() }
+    }
+
+    /**
+     * The water surface a paddle sits on: the low end of the terrain heights along it (the 5th percentile),
+     * since the track hugs mangroves and banks whose cells read higher. Sea level reads 0; a lake its level.
+     */
+    fun waterLevel(terrain: List<Double>): Double {
+        if (terrain.isEmpty()) return 0.0
+        val s = terrain.sorted()
+        return s[(s.size * .05).toInt().coerceIn(0, s.size - 1)]
     }
 }

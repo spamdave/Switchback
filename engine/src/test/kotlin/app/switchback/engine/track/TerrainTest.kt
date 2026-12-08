@@ -70,4 +70,28 @@ class TerrainTest {
         assertEquals(50.0, e[0], 1e-9)
         assertEquals(56.0, e[50], 1e-9)
     }
+
+    @Test fun barometerDriftIsRemoved() {
+        // Two hours on flat ground; the barometer creeps up 27 m with the weather and sees a 4 m bridge.
+        val n = 7200
+        val t = List(n) { it.toDouble() }
+        val terrain = List(n) { 100.0 }
+        val baro = List(n) { i -> 40.0 + 27.0 * i / n + if (i in 3000..3060) 4.0 else 0.0 }
+        val e = Terrain.profile(terrain, baro, t)
+        // At the very ends the window is one-sided, so drift biases the level by about a metre.
+        assertEquals(100.0, e.first(), 1.5)
+        assertEquals(100.0, e.last(), 1.5)
+        assertEquals(100.0, e[n / 2], 0.5)
+        assertEquals(4.0, e[3030] - e[2900], 0.5)
+        val s = Track.stats(e.mapIndexed { i, h -> TrackPoint(i * 1.0, 0.0, t[i], h) }, elevStep = Terrain.STEP_M)
+        assertEquals(0.0, s.gain, 0.0)
+    }
+
+    @Test fun waterLevelIgnoresTheBanks() {
+        // A mangrove channel: half the samples pick up 2-9 m from the banks.
+        val samples = List(400) { i -> if (i % 2 == 0) 0.0 else 2.0 + i % 8 }
+        assertEquals(0.0, Terrain.waterLevel(samples), 0.0)
+        // A lake at 180 m with shoreline cells up to 190 m.
+        assertEquals(180.0, Terrain.waterLevel(List(400) { i -> 180.0 + if (i % 3 == 0) (i % 11).toDouble() else 0.0 }), 0.0)
+    }
 }
