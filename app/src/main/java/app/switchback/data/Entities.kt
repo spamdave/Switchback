@@ -42,6 +42,10 @@ data class HikeEntity(
      * Null for hikes saved before v5 (GPS). Hikes not yet on terrain elevation are fixed when online.
      */
     @ColumnInfo(name = "elevation_source") val elevationSource: String? = null,
+    /** v6: "hike" or "paddle". Paddles sit flat at the water level and stay off the trail map. */
+    @ColumnInfo(name = "activity", defaultValue = "'hike'") val activity: String = "hike",
+    /** v6: for paddles, sea conditions as JSON (tide and waves), fetched when online. */
+    @ColumnInfo(name = "conditions") val conditions: String? = null,
 )
 
 @Entity(

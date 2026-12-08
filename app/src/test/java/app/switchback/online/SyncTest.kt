@@ -230,4 +230,28 @@ class SyncTest {
             scope.cancel()
         }
     }
+
+    @Test fun mapFilterPicksHikesOrPaddles() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        try {
+            val repo = TrailRepository(db, prefs, scope)
+            val mPerLon = Math.cos(Math.toRadians(27.0)) * 111320
+            suspend fun save(name: String, activity: String, lat: Double) = db.hikeDao().saveHike(
+                HikeEntity(name = name, note = "", startedAt = 1L, hasAltitude = false, activity = activity),
+                (0..200).map { TrackPointEntity(0, it, lat, -82.5 + it * 5 / mPerLon, it * 4.0, null, false) },
+                emptyList(), emptyList(),
+            )
+            save("ridge", "hike", 27.0)
+            save("bay", "paddle", 27.01)
+            val all = withTimeout(10_000) { repo.state.first { it.hikes.size == 2 && it.net.edges.size == 2 } }
+            assertEquals(2000.0, all.ownLength, 60.0)
+            repo.setFilter("paddle")
+            val paddles = withTimeout(10_000) { repo.state.first { it.net.edges.size == 1 } }
+            assertTrue(paddles.net.edges.single().walked.single() == paddles.hikes.first { it.activity == "paddle" }.id.toString())
+            assertEquals("all hikes still listed", 2, paddles.hikes.size)
+            repo.setFilter("all")
+        } finally {
+            scope.cancel()
+        }
+    }
 }

@@ -299,6 +299,14 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
             )
             val (dot, text) = statusLine(p, vm, rec, hv.flow != null)
             StatusChip(dot, text, clickable = vm.status == LocationStatus.Blocked && !rec.active) { openAppSettings(context) }
+            // Which outings make up the trail map.
+            Segmented(
+                options = listOf("all" to "All", "hike" to "Hikes", "paddle" to "Paddles"),
+                selected = hv.mapFilter,
+                onSelect = hv::chooseMapFilter,
+                modifier = Modifier.shadow(2.dp, RoundedCornerShape(10.dp)),
+                fontSize = 14.sp, minHeight = 30.dp, hPad = 9.dp,
+            )
             if (rec.active) {
                 val v = Track.currentSpeed(rec.points)
                 if (v > 4.5) DriveBanner("Moving at ${Math.round(v * Units.MS2MPH)} mph. If you’re driving, stop and trim it off.", Modifier)
@@ -353,13 +361,13 @@ fun MapScreen(toast: ToastState, vm: MapViewModel = viewModel(), hv: HikeViewMod
             val sheetMax = boxH * .68f
             when (sheet) {
                 Sheet.Review -> if (review != null && rec.points.size > 1) ReviewSheet(
-                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax, rec.elevStep, privacy.sharing,
+                    rec.points, review, rec.t0 ?: System.currentTimeMillis(), rec.marks.size, rec.stubs.size, rec.hasAlt, sheetMax, rec.elevStep, privacy.sharing, hv.lastActivity,
                     onTrim = hv::trimRange, onTrimDrive = { hv.trimDrive(); toast.show("Drive trimmed off") },
                     onDiscard = { hv.discardHike(); toast.show("Hike discarded") },
-                    onSave = { name, note, share -> hv.saveHike(name, note, share) { toast.show(it) } },
+                    onSave = { name, note, share, activity -> hv.saveHike(name, note, share, activity) { toast.show(it) } },
                 )
                 is Sheet.HikeDetail -> trail.hikes.firstOrNull { it.id == sheet.id }?.let { h ->
-                    HikeSheet(h, sheetMax, privacy.sharing, onShare = { hv.setShared(h.id, it) }, onDelete = { hv.deleteHike(h.id); toast.show("Hike deleted") }, onClose = hv::closeSheet)
+                    HikeSheet(h, sheetMax, privacy.sharing, onShare = { hv.setShared(h.id, it) }, onActivity = { hv.setActivity(h.id, it) }, onDelete = { hv.deleteHike(h.id); toast.show("Hike deleted") }, onClose = hv::closeSheet)
                 } ?: LaunchedEffect(sheet.id) { hv.closeSheet() }
                 is Sheet.EdgeDetail -> EdgeSheet(
                     net, sheet.edge, me, sheetMax,

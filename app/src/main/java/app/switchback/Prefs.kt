@@ -80,4 +80,14 @@ class Prefs(context: Context) {
     var researchUploaded: Boolean
         get() = sp.getBoolean("researchUploaded", false)
         set(v) = sp.edit { putBoolean("researchUploaded", v) }
+
+    /** The activity picked last time a recording was saved, offered first next time: "hike" or "paddle". */
+    var lastActivity: String
+        get() = sp.getString("lastActivity", "hike") ?: "hike"
+        set(v) = sp.edit { putString("lastActivity", v) }
+
+    /** Which outings the trail map shows: "all", "hike" or "paddle". */
+    var mapFilter: String
+        get() = sp.getString("mapFilter", "all") ?: "all"
+        set(v) = sp.edit { putString("mapFilter", v) }
 }

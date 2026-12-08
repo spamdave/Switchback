@@ -156,7 +156,8 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Saves and reports how much new trail it unlocked, as the prototype's toast did. */
-    fun saveHike(name: String, note: String, share: Boolean, onSaved: (String) -> Unit) {
+    fun saveHike(name: String, note: String, share: Boolean, activity: String, onSaved: (String) -> Unit) {
+        sb.prefs.lastActivity = activity
         val r = review ?: return
         val s = rec.value
         val t0 = s.t0 ?: return
@@ -166,7 +167,7 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
             repo.save(
                 NewHike(
                     finalName, note.trim(), t0, s.hasAlt, s.points, r.a, r.b,
-                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep, share, s.elevSource,
+                    s.marks.map(recorder::markLatLon), s.stubs.map(recorder::stubLatLon), s.elevStep, share, s.elevSource, activity,
                 ),
             )
             recorder.saved()
@@ -302,6 +303,22 @@ class HikeViewModel(app: Application) : AndroidViewModel(app) {
         repo.setShared(id, shared)
         Sync.request(getApplication())
     }
+
+    /** Switching hike/paddle redoes elevation (and fetches tide and waves for paddles) on the next sync. */
+    fun setActivity(id: Long, activity: String) = viewModelScope.launch {
+        repo.setActivity(id, activity)
+        Sync.request(getApplication())
+    }
+
+    var mapFilter by mutableStateOf(sb.prefs.mapFilter)
+        private set
+
+    fun chooseMapFilter(f: String) {
+        mapFilter = f
+        repo.setFilter(f)
+    }
+
+    val lastActivity: String get() = sb.prefs.lastActivity
 
     fun deleteHike(id: Long) = viewModelScope.launch {
         repo.delete(id)

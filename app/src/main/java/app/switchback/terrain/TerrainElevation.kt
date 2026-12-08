@@ -22,9 +22,11 @@ class TerrainElevation(private val db: SwitchbackDatabase, private val tiles: Te
             val pts = dao.points(h.id)
             if (pts.size < 2) continue
             val terrain = tiles.heights(pts.map { it.lat to it.lon })
-            // Stored barometric elevations keep their shape; everything else takes the terrain heights.
-            val baro = if (h.elevationSource == "baro") pts.map { it.elevationM } else null
-            val e = Terrain.profile(terrain, baro)
+            val paddle = h.activity == "paddle"
+            // Paddles sit flat on the water. Stored barometric elevations keep their shape, levelled to the
+            // terrain; everything else takes the terrain heights.
+            val baro = if (!paddle && h.elevationSource == "baro") pts.map { it.elevationM } else null
+            val e = if (paddle) List(pts.size) { Terrain.waterLevel(terrain) } else Terrain.profile(terrain, baro, pts.map { it.tSeconds })
             val updated = pts.mapIndexed { i, p -> p.copy(elevationM = (e[i] * 10).roundToInt() / 10.0) }
             val st = Track.stats(updated.map { TrackPoint(0.0, 0.0, it.tSeconds, it.elevationM ?: 0.0) }, elevStep = Terrain.STEP_M)
             db.withTransaction {
@@ -32,7 +34,11 @@ class TerrainElevation(private val db: SwitchbackDatabase, private val tiles: Te
                 dao.updateHike(
                     h.copy(
                         hasAltitude = true, gainM = st.gain, lossM = st.loss, highM = st.high,
-                        elevationSource = if (baro != null) "terrain+baro" else "terrain",
+                        elevationSource = when {
+                            paddle -> "terrain-water"
+                            baro != null -> "terrain+baro"
+                            else -> "terrain"
+                        },
                         shareSynced = false, researchSynced = false,
                     ),
                 )

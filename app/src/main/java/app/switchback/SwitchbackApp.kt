@@ -22,7 +22,9 @@ class SwitchbackApp : Application() {
     val supabase by lazy { app.switchback.online.Supabase(this) }
     val usage by lazy { app.switchback.online.Usage(this) { prefs.usageStats } }
     val terrain by lazy { app.switchback.terrain.TerrainElevation(database, app.switchback.terrain.TerrainTiles(this)) }
-    val sync by lazy { app.switchback.online.Sync(database, supabase, prefs, usage, terrain) }
+    val sync by lazy {
+        app.switchback.online.Sync(database, supabase, prefs, usage, terrain, app.switchback.online.SeaConditions(this, database))
+    }
 
     private val _restored = MutableStateFlow(false)
 

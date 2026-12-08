@@ -10,6 +10,8 @@ class CommunityHike(
     val points: List<DoubleArray>,
     val marks: List<DoubleArray>,
     val stubs: List<DoubleArray>,
+    /** "hike" or "paddle". */
+    val activity: String = "hike",
 )
 
 /** Reads the community trail map for an area. Anyone can read it, with or without sharing their own hikes. */
@@ -28,6 +30,7 @@ class Community(private val api: Supabase) {
                 arrays(r.getJSONArray("points")),
                 arrays(r.optJSONArray("marks") ?: JSONArray()),
                 arrays(r.optJSONArray("stubs") ?: JSONArray()),
+                r.optString("activity", "hike").ifEmpty { "hike" },
             )
         }
     }

@@ -80,8 +80,9 @@ class TerrainElevationTest {
     }
 
     @Test fun barometerShapeIsKeptAndLevelled() = runBlocking {
-        // A barometric profile reading 30 m high (weather) with a real 6 m bump in the middle.
-        val id = savePaddle("baro") { i -> 30.0 + if (i in 140..160) 6.0 else 0.0 }
+        // A barometric profile reading 30 m high (weather) with a one-minute, 6 m bridge the terrain model misses.
+        // (Longer rises are in the terrain model itself; the barometer is levelled to it over ±10 minutes.)
+        val id = savePaddle("baro") { i -> 30.0 + if (i in 150..151) 6.0 else 0.0 }
         fixer().fixHikes()
         val pts = db.hikeDao().points(id)
         assertEquals(0.0, pts.first().elevationM!!, 0.6)
@@ -100,5 +101,20 @@ class TerrainElevationTest {
         assertEquals(-24.7, db.hikeDao().hike(id)!!.highM, 0.0)
         online = true
         assertEquals(1, fixer().fixHikes())
+    }
+
+    @Test fun paddleAlongTheBanksIsFlatAtSeaLevel() = runBlocking {
+        // A track hugging Key Largo's shore: terrain cells along it read up to 7 m from the land.
+        val id = db.hikeDao().saveHike(
+            HikeEntity(name = "paddled mangrove tunnels", note = "", startedAt = 1L, hasAltitude = true, activity = "paddle"),
+            (0 until 300).map { i -> TrackPointEntity(0, i, 25.115 + i * 0.00002, -80.432 + i * 0.00002, i * 30.0, -24.0 + i % 7, false) },
+            emptyList(), emptyList(),
+        )
+        fixer().fixHikes()
+        val h = db.hikeDao().hike(id)!!
+        assertEquals(0.0, h.gainM, 0.0)
+        assertEquals(0.0, h.highM, 0.5)
+        assertEquals("terrain-water", h.elevationSource)
+        assertTrue(db.hikeDao().points(id).all { it.elevationM == db.hikeDao().points(id).first().elevationM })
     }
 }

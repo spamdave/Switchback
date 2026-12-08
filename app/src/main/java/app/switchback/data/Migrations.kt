@@ -41,6 +41,14 @@ object Migrations {
         }
     }
 
+    /** v6: hike or paddle (saved outings start as hikes), and sea conditions for paddles. */
+    val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("ALTER TABLE `hikes` ADD COLUMN `activity` TEXT NOT NULL DEFAULT 'hike'")
+            db.execSQL("ALTER TABLE `hikes` ADD COLUMN `conditions` TEXT")
+        }
+    }
+
     private val CREATE_V2 = listOf(
         "CREATE TABLE IF NOT EXISTS `recording_state` (`id` INTEGER NOT NULL, `started_at` INTEGER, `active` INTEGER NOT NULL, `has_altitude` INTEGER NOT NULL, `bushwhack` INTEGER NOT NULL, `new_distance_m` REAL NOT NULL, PRIMARY KEY(`id`))",
         "CREATE TABLE IF NOT EXISTS `recording_points` (`seq` INTEGER NOT NULL, `lat` REAL NOT NULL, `lon` REAL NOT NULL, `t_seconds` REAL NOT NULL, `elevation_m` REAL NOT NULL, `bushwhack` INTEGER NOT NULL, `known` INTEGER NOT NULL, PRIMARY KEY(`seq`))",

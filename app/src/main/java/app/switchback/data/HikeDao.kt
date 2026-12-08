@@ -88,6 +88,17 @@ interface HikeDao {
     @Query("SELECT * FROM hikes WHERE elevation_source IS NULL OR elevation_source NOT LIKE 'terrain%'")
     suspend fun hikesWithoutTerrain(): List<HikeEntity>
 
+    /** Changing hike/paddle redoes the elevation (on next sync) and re-sends shared and research copies. */
+    @Query("UPDATE hikes SET activity = :activity, elevation_source = NULL, conditions = NULL, share_synced = 0, research_synced = 0 WHERE id = :id")
+    suspend fun setActivity(id: Long, activity: String)
+
+    /** Paddles still waiting for tide and wave conditions. */
+    @Query("SELECT * FROM hikes WHERE activity = 'paddle' AND conditions IS NULL")
+    suspend fun paddlesWithoutConditions(): List<HikeEntity>
+
+    @Query("UPDATE hikes SET conditions = :json, research_synced = 0 WHERE id = :id")
+    suspend fun setConditions(id: Long, json: String)
+
     @Query("SELECT * FROM hikes WHERE id = :id")
     suspend fun hike(id: Long): HikeEntity?
 

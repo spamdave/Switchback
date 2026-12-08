@@ -167,7 +167,7 @@ class HikeScreensRenderTest {
                         ReviewSheet(
                             pts, Review(0, pts.size - 1, Track.detectDrive(pts)), System.currentTimeMillis(), 1, 0, true, 420.dp,
                             elevStep = 4.0, sharing = Sharing.Ask,
-                            onTrim = { _, _ -> }, onTrimDrive = {}, onDiscard = {}, onSave = { _, _, _ -> },
+                            onTrim = { _, _ -> }, onTrimDrive = {}, onDiscard = {}, onSave = { _, _, _, _ -> },
                         )
                     }
                 }

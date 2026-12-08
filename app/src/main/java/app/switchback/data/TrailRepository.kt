@@ -39,6 +39,10 @@ data class Hike(
     val stubs: List<TrailStubEntity>,
     /** On the community trail map. */
     val shared: Boolean = false,
+    /** "hike" or "paddle". */
+    val activity: String = "hike",
+    /** Paddles: tide and waves while out (see SeaConditions), or null until fetched. */
+    val conditions: String? = null,
 )
 
 /** A hike projected into the network's local metres, for drawing. */
@@ -88,6 +92,8 @@ class NewHike(
     val shared: Boolean = false,
     /** Where the points' elevation came from ("baro", "gps", "none"); terrain is added later when online. */
     val elevSource: String = "gps",
+    /** "hike" or "paddle". */
+    val activity: String = "hike",
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -107,8 +113,18 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
         community.value = hikes
     }
 
-    val state: StateFlow<TrailState> = combine(dao.observeHikes(), dao.observeTrailNames(), origin, community) { _, _, o, c -> o to c }
-        .mapLatest { (o, c) -> load(o, c) }
+    /** Which outings make up the trail map: "all", "hike" or "paddle". */
+    private val filter = MutableStateFlow(prefs.mapFilter)
+
+    fun setFilter(f: String) {
+        prefs.mapFilter = f
+        filter.value = f
+    }
+
+    suspend fun setActivity(id: Long, activity: String) = dao.setActivity(id, activity)
+
+    val state: StateFlow<TrailState> = combine(dao.observeHikes(), dao.observeTrailNames(), origin, community, filter) { _, _, o, c, f -> Triple(o, c, f) }
+        .mapLatest { (o, c, f) -> load(o, c, f) }
         .flowOn(Dispatchers.Default)
         .stateIn(scope, SharingStarted.Eagerly, TrailState.EMPTY)
 
@@ -128,7 +144,8 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
         }
     }
 
-    private suspend fun load(o: LatLon?, community: List<app.switchback.online.CommunityHike> = emptyList()): TrailState {
+    private suspend fun load(o: LatLon?, community: List<app.switchback.online.CommunityHike> = emptyList(), filter: String = "all"): TrailState {
+        fun shown(activity: String) = filter == "all" || filter == activity
         val hikes = dao.hikes()
         val points = dao.allPoints().groupBy { it.hikeId }
         val marks = dao.allMarks().groupBy { it.hikeId }
@@ -144,7 +161,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
                     mov = if (h.movingS > 0) h.distanceM / h.movingS else 0.0, bw = h.bushwhackM,
                 ),
                 points[h.id].orEmpty(), marks[h.id].orEmpty(), stubs[h.id].orEmpty(),
-                h.shared,
+                h.shared, h.activity, h.conditions,
             )
         }
         val origin = o ?: list.lastOrNull()?.points?.firstOrNull()?.let { LatLon(it.lat, it.lon) }?.also {
@@ -164,7 +181,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
         }
         // Others' hikes join the network, minus the copies of your own shared hikes.
         val mine = hikes.mapNotNull { it.remoteId }.toSet()
-        val others = community.filter { it.id !in mine && it.points.size > 1 }.map { c ->
+        val others = community.filter { it.id !in mine && it.points.size > 1 && shown(it.activity) }.map { c ->
             NetHike(
                 TrailState.COMMUNITY_PREFIX + c.id, c.startedAt, c.hasAlt,
                 c.points.map { p -> proj.toXY(p[0], p[1]).let { TrackPoint(it.x, it.y, p[2], p.getOrElse(3) { 0.0 }, p.getOrElse(4) { 0.0 } > 0) } },
@@ -173,7 +190,7 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
             )
         }
         val net = TrailNetwork.build(
-            list.map { h -> xy.getValue(h.id).let { NetHike(h.id.toString(), h.date, h.hasAlt, it.pts, it.marks, it.stubs) } } + others,
+            list.filter { shown(it.activity) }.map { h -> xy.getValue(h.id).let { NetHike(h.id.toString(), h.date, h.hasAlt, it.pts, it.marks, it.stubs) } } + others,
             names.map { n -> proj.toXY(n.lat, n.lon).let { NamedPoint(it.x, it.y, n.name) } },
         )
         return TrailState(proj, list, net, names, xy)
@@ -183,7 +200,9 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
     suspend fun save(h: NewHike): Long {
         val full = h.points.subList(h.a, h.b + 1)
         var st = Track.stats(full, elevStep = h.elevStep)
-        if (!h.hasAlt) st = st.copy(gain = 0.0, loss = 0.0, high = 0.0)
+        // On the water there's no climbing; the water level is set from the terrain model once online.
+        val paddle = h.activity == "paddle"
+        if (!h.hasAlt || paddle) st = st.copy(gain = 0.0, loss = 0.0, high = 0.0)
         val t0 = full[0].t
         val simplified = Track.simplify(full)
         val id = db.withTransaction {
@@ -191,10 +210,10 @@ class TrailRepository(private val db: SwitchbackDatabase, private val prefs: Pre
                 HikeEntity(
                     name = h.name, note = h.note, startedAt = h.t0 + (t0 * 1000).toLong(), hasAltitude = h.hasAlt,
                     distanceM = st.dist, totalS = st.total, movingS = st.moving, gainM = st.gain, lossM = st.loss,
-                    highM = st.high, topSpeedMs = st.top, bushwhackM = st.bw, shared = h.shared, elevationSource = h.elevSource,
+                    highM = st.high, topSpeedMs = st.top, bushwhackM = st.bw, shared = h.shared, elevationSource = h.elevSource, activity = h.activity,
                 ),
                 simplified.mapIndexed { i, q ->
-                    TrackPointEntity(0, i, r6(q.lat), r6(q.lon), ((q.t - t0) * 10).roundToInt() / 10.0, (q.e * 10).roundToInt() / 10.0, q.bw)
+                    TrackPointEntity(0, i, r6(q.lat), r6(q.lon), ((q.t - t0) * 10).roundToInt() / 10.0, if (paddle) 0.0 else (q.e * 10).roundToInt() / 10.0, q.bw)
                 },
                 h.marks.map { (ll, acc) -> IntersectionMarkEntity(hikeId = 0, lat = r6(ll.lat), lon = r6(ll.lon), accuracyM = (acc * 10).roundToInt() / 10.0) },
                 h.stubs.map { (ll, b) -> TrailStubEntity(hikeId = 0, lat = r6(ll.lat), lon = r6(ll.lon), bearingDeg = b.roundToInt()) },

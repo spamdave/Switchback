@@ -38,13 +38,19 @@ class Sync(
     private val prefs: Prefs,
     private val usage: Usage,
     private val terrain: app.switchback.terrain.TerrainElevation? = null,
+    private val sea: SeaConditions? = null,
 ) {
     private val dao = db.hikeDao()
 
     suspend fun run() {
-        // Terrain elevation first, so shared and research copies go up with the corrected numbers.
-        // Offline or tiles unavailable: sharing still syncs, and terrain is retried on the next run.
-        runCatching { terrain?.fixHikes() }
+        // Terrain elevation and sea conditions first, so shared and research copies carry them. If either
+        // fails (offline, a service down), sharing still syncs and the job is retried soon after.
+        val enrich = listOf(runCatching { terrain?.fixHikes() }, runCatching { sea?.fill() })
+        upload()
+        enrich.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw IOException("Retry: ${it.message}", it) }
+    }
+
+    private suspend fun upload() {
         if (!api.configured) return
         syncUsage()
         // Only make an account once there's something to upload or take down.
@@ -134,6 +140,7 @@ class Sync(
         .put("stubs", stubsJson(h))
         .put("min_lat", pts.minOf { it.lat }).put("max_lat", pts.maxOf { it.lat })
         .put("min_lon", pts.minOf { it.lon }).put("max_lon", pts.maxOf { it.lon })
+        .put("activity", h.activity)
         .put("updated_at", iso(System.currentTimeMillis()))
 
     private suspend fun researchRow(account: Account, h: HikeEntity) = JSONObject()
@@ -146,7 +153,9 @@ class Sync(
         .put(
             "stats",
             JSONObject().put("dist", h.distanceM).put("total", h.totalS).put("moving", h.movingS).put("gain", h.gainM)
-                .put("loss", h.lossM).put("high", h.highM).put("top", h.topSpeedMs).put("bw", h.bushwhackM).put("shared", h.shared),
+                .put("loss", h.lossM).put("high", h.highM).put("top", h.topSpeedMs).put("bw", h.bushwhackM).put("shared", h.shared)
+                .put("activity", h.activity).put("elevationSource", h.elevationSource ?: "gps")
+                .put("conditions", h.conditions?.let { JSONObject(it) } ?: JSONObject.NULL),
         )
         .put("points", pointsJson(dao.points(h.id)))
         .put("marks", marksJson(h))

@@ -234,22 +234,49 @@ fun AheadCard(net: TrailNetwork, n: Node, heading: Double?, maxHeight: Dp, onClo
 
 // ---------------------------------------------------------------------------------------------- sheets
 
-fun statsItems(s: HikeStats, marks: Int, stubs: Int, hasAlt: Boolean): List<Pair<String, String>> = buildList {
+/**
+ * The stats grid. Paddles show the water instead of climbing: tide and waves once fetched ([conditions]),
+ * since elevation on the water is just GPS and barometer noise.
+ */
+fun statsItems(
+    s: HikeStats,
+    marks: Int,
+    stubs: Int,
+    hasAlt: Boolean,
+    paddle: Boolean = false,
+    conditions: app.switchback.online.Conditions? = null,
+): List<Pair<String, String>> = buildList {
     add("Distance" to Units.distance(s.dist))
     add("Total time" to Units.duration(s.total))
     add("Moving time" to Units.duration(s.moving))
     add("Breaks" to Units.duration(s.breaks))
     add("Average speed" to Units.mph(s.avg))
     add("Moving speed" to Units.mph(s.mov))
-    if (hasAlt) {
+    if (paddle) {
+        val tide = conditions?.tide
+        add("Tide" to (tide?.describe() ?: if (conditions == null) "When online" else "No station nearby"))
+        add("Waves, open water nearby" to (conditions?.wavesM?.let { "up to ${"%.1f".format(it * Units.M2FT)} ft" } ?: if (conditions == null) "When online" else "No data"))
+    } else if (hasAlt) {
         add("Elevation gain" to Units.feet(s.gain))
         add("Elevation loss" to Units.feet(s.loss))
         add("High point" to Units.feet(s.high))
     }
     add("Top speed" to Units.mph(s.top))
     if (s.bw > 0) add("Bushwhacked" to Units.distance(s.bw))
-    add("Intersections marked" to marks.toString())
-    add("Trails stubbed" to stubs.toString())
+    if (!paddle || marks > 0 || stubs > 0) {
+        add("Intersections marked" to marks.toString())
+        add("Trails stubbed" to stubs.toString())
+    }
+}
+
+/** Hike or paddle. */
+@Composable
+fun ActivityChoice(activity: String, onChange: (String) -> Unit) {
+    val p = LocalPalette.current
+    Row(Modifier.padding(top = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Activity", style = TextStyle(fontFamily = Barlow, fontSize = 14.sp, color = p.ink2))
+        app.switchback.ui.Segmented(listOf("hike" to "Hike", "paddle" to "Paddle"), activity, onChange)
+    }
 }
 
 /** Hike finished: name, note, trim and stats (`openReview`). */
@@ -265,12 +292,14 @@ fun ReviewSheet(
     maxHeight: Dp,
     elevStep: Double = Track.ELEV_STEP_M,
     sharing: Sharing = Sharing.None,
+    initialActivity: String = "hike",
     onTrim: (Int, Int) -> Unit,
     onTrimDrive: () -> Unit,
     onDiscard: () -> Unit,
-    onSave: (String, String, Boolean) -> Unit,
+    onSave: (String, String, Boolean, String) -> Unit,
 ) {
     val p = LocalPalette.current
+    var activity by rememberSaveable { mutableStateOf(initialActivity) }
     var share by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
@@ -281,6 +310,7 @@ fun ReviewSheet(
         Sub("Name it, add a note, and trim anything that wasn’t part of the hike.")
         Field("Name", name, { name = it }, HikeViewModel.defaultName(t0), 60)
         Field("Note", note, { note = it }, "Conditions, company, what you saw", 500, lines = 2)
+        ActivityChoice(activity) { activity = it }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text("Trim start and end", Modifier.weight(1f), style = TextStyle(fontFamily = Barlow, fontSize = 13.sp, color = p.ink2))
             Text(
@@ -308,7 +338,7 @@ fun ReviewSheet(
             }
         }
         val s = Track.stats(pts, review.a, review.b, elevStep)
-        StatsGrid(statsItems(s, marks, stubs, hasAlt), modifier = Modifier.padding(top = 8.dp))
+        StatsGrid(statsItems(s, marks, stubs, hasAlt, paddle = activity == "paddle"), modifier = Modifier.padding(top = 8.dp))
         if (s.bw > 0) Note("${Units.distance(s.bw)} bushwhacked. It’s added to your map as a bushwhack path.")
         when (sharing) {
             Sharing.Ask -> ToggleRow("Share to the community map", "Adds this hike’s trails to the public trail map.", share) { share = it }
@@ -317,7 +347,7 @@ fun ReviewSheet(
         }
         ButtonRow(Modifier.padding(top = 14.dp)) {
             SbButton(if (armed) "Tap again to discard" else "Discard", { if (armed) onDiscard() else armed = true }, Modifier.weight(1f))
-            SbButton("Save hike", { onSave(name, note, sharing == Sharing.All || (sharing == Sharing.Ask && share)) }, Modifier.weight(1f), primary = true)
+            SbButton("Save hike", { onSave(name, note, sharing == Sharing.All || (sharing == Sharing.Ask && share), activity) }, Modifier.weight(1f), primary = true)
         }
     }
 }
@@ -326,14 +356,23 @@ fun fmtDate(t: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM,
 
 /** A saved hike's details (`openHike`). */
 @Composable
-fun HikeSheet(h: Hike, maxHeight: Dp, sharing: Sharing = Sharing.None, onShare: (Boolean) -> Unit = {}, onDelete: () -> Unit, onClose: () -> Unit) {
+fun HikeSheet(
+    h: Hike,
+    maxHeight: Dp,
+    sharing: Sharing = Sharing.None,
+    onShare: (Boolean) -> Unit = {},
+    onActivity: (String) -> Unit = {},
+    onDelete: () -> Unit,
+    onClose: () -> Unit,
+) {
     val p = LocalPalette.current
     var armed by remember(h.id) { mutableStateOf(false) }
     BottomSheet(maxHeight) {
         SheetHead(h.name, onClose)
         Sub(fmtDate(h.date))
         if (h.note.isNotEmpty()) Text(h.note, Modifier.padding(bottom = 12.dp), style = TextStyle(fontFamily = Barlow, fontSize = 16.sp, color = p.ink))
-        StatsGrid(statsItems(h.stats, h.marks.size, h.stubs.size, h.hasAlt))
+        ActivityChoice(h.activity, onActivity)
+        StatsGrid(statsItems(h.stats, h.marks.size, h.stubs.size, h.hasAlt, h.activity == "paddle", app.switchback.online.Conditions.fromJson(h.conditions)))
         if (sharing == Sharing.Ask) {
             ToggleRow("Shared to the community map", "Turn off to take this hike’s trails off the public map.", h.shared, onShare)
         } else if (h.shared) Note("Shared to the community map.")
